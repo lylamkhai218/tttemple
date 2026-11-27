@@ -130,3 +130,9 @@ Trạng thái được kiểm chứng tại thời điểm viết, không phải
 - Rà giới hạn 10 ID mỗi lần thấy các ID sau có thể bị bỏ đói nếu batch đầu liên tục lỗi. Thêm cursor xoay vòng lưu trong localStorage; test 11 ID qua hai lần khôi phục chứng minh ID thứ 11 được thử. Cursor chỉ là gợi ý thứ tự, không thay khóa idempotency.
 - `node --test tests/bead-store.test.js` đạt 4/4; full `pnpm test` đạt 118/118; `pnpm build` đạt 34 module. Cảnh báo vendor Three.js 502,73 kB vẫn còn.
 - Đây vẫn là POC local với danh tính tổng hợp. Chưa thử localStorage trên thiết bị/browser thật, mạng thật, tài khoản hoặc D1 production. P5 vẫn mở; không deploy.
+
+## Cập nhật P6 ngày 27/11/2026 - phục hồi WebGL context
+
+- `src/renderer-lifecycle.js` xử lý `webglcontextlost` và `webglcontextrestored`. Khi mất context, game gọi `preventDefault()` để browser có thể phục hồi, dừng vòng render và xóa thao tác di chuyển; khi context được khôi phục, vòng render tiếp tục.
+- Bốn unit test với canvas giả đạt; full `pnpm test` đạt 122/122. `pnpm build` đạt 35 module; `three-vendor` 502,73 kB nên cảnh báo chunk lớn hơn 500 kB vẫn còn.
+- Đã thử browser in-app tới localhost nhưng nhận `ERR_CONNECTION_TIMED_OUT`; không có kiểm tra hình ảnh/gameplay sau thay đổi. Chưa kích hoạt context loss thật, đo FPS/Lighthouse hoặc thử điện thoại. P6 vẫn mở; không deploy.

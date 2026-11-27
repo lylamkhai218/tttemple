@@ -689,3 +689,10 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Rà thấy `recoverPending()` chỉ thử 10 ID đầu mỗi lần, nên ID phía sau có thể bị bỏ đói nếu các ID đầu liên tục thất bại. Thêm cursor xoay vòng local; với 11 ID chờ, lần recovery thứ hai xử lý tiếp các ID tiếp theo thay vì luôn lặp cùng batch. Cursor chỉ điều phối lượt, không thay đổi operation ID hoặc tính idempotent của Worker.
 - Test client store đạt 4/4; full `pnpm test` đạt 118/118; `pnpm build` đạt 34 module. Bundle vẫn cảnh báo `three-vendor` 502,73 kB. Không có thử browser/thiết bị, D1 production, tài khoản thật hoặc deploy.
 - Nguồn/bằng chứng: `src/beads-local.js`, `tests/bead-store.test.js`, `poc/beads/retry-local.mjs`, đầu ra test/build ngày 27/11/2026.
+
+## 27/11/2026 - P6 dừng và phục hồi vòng render khi WebGL context mất
+
+- Thêm `attachWebGLContextLifecycle()` để đăng ký sự kiện WebGL mất/phục hồi context. Mất context gọi `preventDefault()`, dừng animation loop, xóa chuyển động đang giữ và hiện thông báo; phục hồi context chạy lại animation loop và báo đã hoạt động.
+- Bốn unit test với event target giả đạt. Full `pnpm test` đạt 122/122; `pnpm build` đạt 35 module. `three-vendor` vẫn 502,73 kB; build tiếp tục cảnh báo chunk trên 500 kB.
+- Browser in-app không truy cập được Vite localhost (`ERR_CONNECTION_TIMED_OUT`), vì vậy chưa xác nhận giao diện, gameplay, context recovery trong browser thật, FPS, Lighthouse hoặc thiết bị. Không deploy; P6 vẫn mở.
+- Nguồn/bằng chứng: `src/renderer-lifecycle.js`, `src/main.js`, `tests/renderer-lifecycle.test.js`, đầu ra `pnpm test` / `pnpm build` ngày 27/11/2026 và lỗi điều hướng browser in-app.

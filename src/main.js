@@ -16,6 +16,7 @@ import { findStations } from './stations.js';
 import { createCameraController } from './camera-controller.js';
 import { getTimeOfDay } from './time-of-day.js';
 import { chooseRendererPixelRatio, createFrameLimiter, shouldUseRendererAntialias } from './renderer-quality.js';
+import { attachWebGLContextLifecycle } from './renderer-lifecycle.js';
 
 const previewClock = import.meta.env.DEV ? new URLSearchParams(location.search).get('clock') : null;
 function readTimeOfDay() {
@@ -340,6 +341,17 @@ function stopAnimation() {
   animationRunning = false;
   cancelAnimationFrame(animationFrameId);
 }
+attachWebGLContextLifecycle(renderer.domElement, {
+  onLost() {
+    stopAnimation();
+    clearMovement();
+    show('Đồ họa đang được trình duyệt khôi phục...');
+  },
+  onRestored() {
+    startAnimation();
+    show('Đồ họa đã được khôi phục');
+  },
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopAnimation();
   else startAnimation();

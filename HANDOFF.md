@@ -98,3 +98,9 @@ Các con số và giai đoạn nghiệm thu phải gắn với bằng chứng th
 - `src/beads-local.js` nay nhận storage/fetch dependency để test client store. Hàng đợi giữ từng operation ID chưa xác nhận, retry cùng ID và chỉ xóa sau phản hồi hợp lệ.
 - Sửa fairness cho hàng đợi trên 10 mục: cursor local xoay batch để ID phía sau không bị bỏ đói. Bốn test client store đạt; full `pnpm test` đạt 118/118; `pnpm build` đạt 34 module.
 - Chỉ local với danh tính tổng hợp; chưa thử browser storage trên thiết bị, mạng thật, D1 hoặc tài khoản production. Không deploy; P5 vẫn mở.
+
+## Cập nhật bàn giao P6 ngày 27/11/2026 - phục hồi WebGL context
+
+- Thêm listener `webglcontextlost` / `webglcontextrestored`: khi mất context, game dừng render và xóa phím di chuyển; khi browser phục hồi context, vòng render chạy lại. Hành vi phục hồi của GPU thật chưa được kích hoạt trong test.
+- Bốn unit test mới đạt; full `pnpm test` đạt 122/122; `pnpm build` đạt 35 module. Chunk `three-vendor` còn 502,73 kB và cảnh báo trên 500 kB vẫn còn.
+- Browser in-app thử vào `http://127.0.0.1:5173/` nhưng timeout do môi trường browser không truy cập được localhost. Chưa xác minh giao diện sau thay đổi, FPS, thiết bị thật hoặc context loss thực. Không deploy; P6 vẫn mở.
