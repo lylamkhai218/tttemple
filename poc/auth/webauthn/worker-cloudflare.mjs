@@ -22,6 +22,14 @@ const SYNTHETIC_BACKUP_SMOKE_CREDENTIAL = Object.freeze({
   deviceType: 'singleDevice',
   backedUp: false,
 });
+const SYNTHETIC_RECOVERY_SMOKE_CREDENTIAL = Object.freeze({
+  id: 'synthetic-recovery-smoke-credential',
+  publicKey: new Uint8Array([19, 23, 31, 41]),
+  counter: 1,
+  transports: ['internal'],
+  deviceType: 'singleDevice',
+  backedUp: false,
+});
 
 function matchesSmokeCredential(credential, expected) {
   return Boolean(credential
@@ -62,11 +70,17 @@ export class SyntheticAuthAccount extends DurableObject {
   issueBackupEnrollmentInviteForSmoke() {
     return this.state.createEnrollmentInvite({ allowExistingCredentials: true });
   }
+  issueRecoveryEnrollmentInviteForSmoke() {
+    return this.state.createEnrollmentInvite({ recovery: true });
+  }
   acceptSyntheticCredentialForSmoke(token) {
     return this.state.acceptEnrollmentInvite(token, SYNTHETIC_SMOKE_CREDENTIAL);
   }
   acceptSyntheticBackupCredentialForSmoke(token) {
     return this.state.acceptEnrollmentInvite(token, SYNTHETIC_BACKUP_SMOKE_CREDENTIAL);
+  }
+  acceptSyntheticRecoveryCredentialForSmoke(token) {
+    return this.state.acceptEnrollmentInvite(token, SYNTHETIC_RECOVERY_SMOKE_CREDENTIAL);
   }
   async hasPersistedSyntheticCredentialForSmoke() {
     const credentials = await this.state.getCredentials();
@@ -78,6 +92,11 @@ export class SyntheticAuthAccount extends DurableObject {
     return credentials.length === 2
       && matchesSmokeCredential(credentials.find(({ id }) => id === SYNTHETIC_SMOKE_CREDENTIAL.id), SYNTHETIC_SMOKE_CREDENTIAL)
       && matchesSmokeCredential(credentials.find(({ id }) => id === SYNTHETIC_BACKUP_SMOKE_CREDENTIAL.id), SYNTHETIC_BACKUP_SMOKE_CREDENTIAL);
+  }
+  async hasPersistedSyntheticRecoveryCredentialForSmoke() {
+    const credentials = await this.state.getCredentials();
+    return credentials.length === 1
+      && matchesSmokeCredential(credentials[0], SYNTHETIC_RECOVERY_SMOKE_CREDENTIAL);
   }
   validateSessionForSmoke(token) { return this.state.validateSession(token); }
   revokeSessionForSmoke() { return this.state.revokeSession(); }
@@ -107,9 +126,11 @@ export default {
         return json({ ok: true, accepted });
       }
       if (url.pathname === '/__smoke/credential/check-synthetic-persistence') {
-        const persisted = body.backup === true
-          ? await stub.hasPersistedSyntheticCredentialsForSmoke()
-          : await stub.hasPersistedSyntheticCredentialForSmoke();
+        const persisted = body.recovery === true
+          ? await stub.hasPersistedSyntheticRecoveryCredentialForSmoke()
+          : body.backup === true
+            ? await stub.hasPersistedSyntheticCredentialsForSmoke()
+            : await stub.hasPersistedSyntheticCredentialForSmoke();
         return json({ ok: true, persisted });
       }
       if (url.pathname === '/__smoke/enrollment/issue') {
@@ -117,15 +138,24 @@ export default {
         if (!invite) return json({ ok: false, error: 'enrollment_unavailable', accountId: accountIdForRequest }, 409);
         return json({ ok: true, enrollmentToken: invite.token, expiresAt: invite.expiresAt });
       }
-    if (url.pathname === '/__smoke/enrollment/issue-backup') {
-      const invite = await stub.issueBackupEnrollmentInviteForSmoke();
-      if (!invite) return json({ ok: false, error: 'enrollment_unavailable', accountId: accountIdForRequest }, 409);
-      return json({ ok: true, enrollmentToken: invite.token, expiresAt: invite.expiresAt });
-    }
-    if (url.pathname === '/__smoke/enrollment/accept-synthetic-backup-credential') {
-      const accepted = await stub.acceptSyntheticBackupCredentialForSmoke(body.enrollmentToken);
-      return json({ ok: true, accepted });
-    }
+      if (url.pathname === '/__smoke/enrollment/issue-backup') {
+        const invite = await stub.issueBackupEnrollmentInviteForSmoke();
+        if (!invite) return json({ ok: false, error: 'enrollment_unavailable', accountId: accountIdForRequest }, 409);
+        return json({ ok: true, enrollmentToken: invite.token, expiresAt: invite.expiresAt });
+      }
+      if (url.pathname === '/__smoke/enrollment/accept-synthetic-backup-credential') {
+        const accepted = await stub.acceptSyntheticBackupCredentialForSmoke(body.enrollmentToken);
+        return json({ ok: true, accepted });
+      }
+      if (url.pathname === '/__smoke/enrollment/issue-recovery') {
+        const invite = await stub.issueRecoveryEnrollmentInviteForSmoke();
+        if (!invite) return json({ ok: false, error: 'recovery_unavailable', accountId: accountIdForRequest }, 409);
+        return json({ ok: true, enrollmentToken: invite.token, expiresAt: invite.expiresAt });
+      }
+      if (url.pathname === '/__smoke/enrollment/accept-synthetic-recovery-credential') {
+        const accepted = await stub.acceptSyntheticRecoveryCredentialForSmoke(body.enrollmentToken);
+        return json({ ok: true, accepted });
+      }
       if (url.pathname === '/__smoke/session/issue') {
         return json({ ok: true, token: await stub.issueSessionForSmoke() });
       }

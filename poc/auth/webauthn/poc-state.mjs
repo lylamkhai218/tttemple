@@ -46,6 +46,7 @@ function emptyState() {
     credentials: [],
     userId: null,
     activeSession: null,
+    recoveryPending: false,
     locked: false,
     authWindowStartedAt: 0,
     authFailures: 0,
@@ -56,12 +57,12 @@ function normalizeState(state) {
   if (!state) return emptyState();
   if (state.version === 1) {
     const { credential, ...rest } = state;
-    return { ...rest, version: 2, credentials: credential ? [credential] : [] };
+    return { ...rest, version: 2, credentials: credential ? [credential] : [], recoveryPending: false };
   }
   if (state.version !== 2 || !Array.isArray(state.credentials)) {
     throw new Error('Unsupported synthetic auth state version');
   }
-  return state;
+  return { ...state, recoveryPending: state.recoveryPending === true };
 }
 
 function toBase64Url(bytes) {
@@ -104,16 +105,28 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
   }
 
   return {
-    async createEnrollmentInvite({ allowExistingCredentials = false } = {}) {
+    async createEnrollmentInvite({ allowExistingCredentials = false, recovery = false } = {}) {
       if (typeof allowExistingCredentials !== 'boolean') {
+        throw new TypeError('Invalid synthetic enrollment invitation policy');
+      }
+      if (typeof recovery !== 'boolean' || (allowExistingCredentials && recovery)) {
         throw new TypeError('Invalid synthetic enrollment invitation policy');
       }
       const token = toBase64Url(cryptoApi.getRandomValues(new Uint8Array(32)));
       const tokenHash = await digestToken(cryptoApi, token);
       const expiresAt = now() + ENROLLMENT_INVITE_TTL_MS;
       const created = await update((state) => {
-        if (state.locked || (state.credentials.length > 0 && !allowExistingCredentials)) return false;
-        state.enrollmentInvite = { tokenHash, expiresAt, allowExistingCredentials };
+        if (state.locked
+          || (recovery && state.credentials.length === 0 && state.recoveryPending !== true)
+          || (!recovery && state.recoveryPending === true)
+          || (state.credentials.length > 0 && !allowExistingCredentials && !recovery)) return false;
+        if (recovery) {
+          state.credentials = [];
+          state.challenges = [];
+          state.activeSession = null;
+          state.recoveryPending = true;
+        }
+        state.enrollmentInvite = { tokenHash, expiresAt, allowExistingCredentials, recovery };
         return true;
       });
       return created ? { token, expiresAt } : null;
@@ -124,6 +137,8 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
       const state = await read();
       const invite = state.enrollmentInvite;
       return Boolean(!state.locked && invite
+        && (!state.recoveryPending || invite.recovery === true)
+        && (invite.recovery !== true || (state.recoveryPending && state.credentials.length === 0))
         && (state.credentials.length === 0 || invite.allowExistingCredentials === true)
         && invite.expiresAt > now() && equalBytes(invite.tokenHash, tokenHash));
     },
@@ -133,11 +148,14 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
       return update((state) => {
         const invite = state.enrollmentInvite;
         if (state.locked || !invite || invite.expiresAt <= now()
+          || (state.recoveryPending && invite.recovery !== true)
+          || (invite.recovery === true && (!state.recoveryPending || state.credentials.length !== 0))
           || (state.credentials.length > 0 && invite.allowExistingCredentials !== true)
           || !credential || typeof credential.id !== 'string'
           || state.credentials.some((item) => item.id === credential.id)
           || !equalBytes(invite.tokenHash, tokenHash)) return false;
         state.credentials.push(copy(credential));
+        if (invite.recovery === true) state.recoveryPending = false;
         state.enrollmentInvite = null;
         return true;
       });

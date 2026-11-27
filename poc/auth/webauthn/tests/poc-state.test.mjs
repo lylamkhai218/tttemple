@@ -80,6 +80,48 @@ test('a synthetic account can add distinct passkeys only with an explicitly reus
   );
 });
 
+test('recovery revokes every old passkey and session before issuing a one-time enrollment invite', async () => {
+  const emptyState = createPocState();
+  assert.equal(await emptyState.createEnrollmentInvite({ recovery: true }), null);
+  const state = createPocState();
+  const first = { id: 'AQID', publicKey: new Uint8Array([1, 2]), counter: 0 };
+  const backup = { id: 'BAUG', publicKey: new Uint8Array([3, 4]), counter: 0 };
+  const enrollment = await state.createEnrollmentInvite();
+  assert.equal(await state.acceptEnrollmentInvite(enrollment.token, first), true);
+  const backupInvite = await state.createEnrollmentInvite({ allowExistingCredentials: true });
+  assert.equal(await state.acceptEnrollmentInvite(backupInvite.token, backup), true);
+
+  const activeSession = await state.issueSession();
+  const challenge = `synthetic-recovery-challenge-${'c'.repeat(32)}`;
+  await state.issueChallenge('authentication', challenge);
+  let recoveryInvite = await state.createEnrollmentInvite({ recovery: true });
+
+  assert.ok(recoveryInvite);
+  assert.deepEqual(await state.getCredentials(), []);
+  assert.equal(await state.validateSession(activeSession), false);
+  assert.equal(await state.consumeChallenge('authentication', challenge), null);
+  assert.equal(await state.validateEnrollmentInvite(recoveryInvite.token), true);
+  assert.equal(await state.createEnrollmentInvite(), null);
+  await state.revokeEnrollmentInvite();
+  assert.equal(await state.validateEnrollmentInvite(recoveryInvite.token), false);
+  recoveryInvite = await state.createEnrollmentInvite({ recovery: true });
+  assert.ok(recoveryInvite);
+  const worker = createWebAuthnHandler(state);
+  const unavailable = await worker(new Request('http://worker.local/api/webauthn/authenticate/options', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost:5178' },
+    body: '{}',
+  }));
+  assert.equal(unavailable.status, 409);
+  assert.deepEqual(await unavailable.json(), { ok: false, error: 'credential_not_registered' });
+
+  const replacement = { id: 'CQgH', publicKey: new Uint8Array([5, 6]), counter: 0 };
+  assert.equal(await state.acceptEnrollmentInvite(recoveryInvite.token, replacement), true);
+  assert.deepEqual((await state.getCredentials()).map(({ id }) => id), ['CQgH']);
+  assert.equal(await state.validateEnrollmentInvite(recoveryInvite.token), false);
+  assert.ok(await state.issueSession());
+});
+
 test('five failed authentications are limited and locking revokes the session', async () => {
   const state = createPocState();
   const token = await state.issueSession();

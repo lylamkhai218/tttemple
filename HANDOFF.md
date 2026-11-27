@@ -111,3 +111,9 @@ Các con số và giai đoạn nghiệm thu phải gắn với bằng chứng th
 - Invitation thêm thiết bị được phát hành riêng và dùng một lần; registration options loại ID đã có, authentication options liệt kê ID server đã lưu và Worker từ chối ID không nhận diện.
 - `npm test --prefix poc/auth/webauthn` đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke xác nhận hai fixture passkey còn sau restart và xuất hiện trong options; build đạt 35 module.
 - Chỉ là fixture tổng hợp local. Khôi phục khi mất tất cả passkey, thiết bị thật/iOS, Cloudflare CPU/quota/review và cổng P2 vẫn còn; không tạo account thật, nối game hoặc deploy.
+
+## Cập nhật bàn giao P2 ngày 27/11/2026 - recovery khi mất mọi thiết bị
+
+- POC recovery local thu hồi ngay toàn bộ passkey, session và challenge khi phát hành invitation; người dùng cần đăng ký lại trước khi login. Invite một lần, lưu hash, TTL 24 giờ; nếu thất lạc có thể reissue ở trạng thái recovery.
+- WebAuthn 26/26, full `pnpm test` 126/126, Durable Object local smoke recovery/restart đạt; build 35 module, cảnh báo `three-vendor` 502,73 kB còn.
+- Chỉ synthetic local; đã thử recovery UI trên Thorium nhưng `127.0.0.1:5178` không truy cập được từ browser session (`ERR_CONNECTION_TIMED_OUT`), nên chưa xác minh giao diện. Chưa thử thiết bị thật/iOS hoặc Cloudflare remote. Không có xác minh danh tính, admin thật/audit hoặc recovery policy đã duyệt; P2 vẫn mở. Không tạo tài khoản thật, nối game hay deploy.

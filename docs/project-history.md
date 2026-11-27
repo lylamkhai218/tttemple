@@ -704,3 +704,14 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - `npm test --prefix poc/auth/webauthn` đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke đạt; `pnpm build` đạt 35 module. `three-vendor` 502,73 kB vẫn có cảnh báo. Một lượt smoke ban đầu phát hiện test persistence đang yêu cầu hai credential ngay sau lần đăng ký đầu; đã sửa assertion theo trạng thái một rồi hai và chạy lại đạt.
 - Đây chỉ là luồng fixture tổng hợp, không xác minh authenticator thật hoặc khôi phục khi mất mọi thiết bị. P2 vẫn chờ recovery policy, iOS/Windows Hello/khóa vật lý, CPU/quota Cloudflare có telemetry và security review; không tạo account thật hoặc deploy.
 - Nguồn/bằng chứng: `poc/auth/webauthn/poc-state.mjs`, `worker.mjs`, `worker-cloudflare.mjs`, `static/app.js`, tests POC/Durable Object smoke và đầu ra ngày 27/11/2026.
+
+## 27/11/2026 - P2 recovery giả lập khi mất mọi thiết bị
+
+- Nguồn/bằng chứng: thay đổi code POC local và `npm test --prefix poc/auth/webauthn` 26/26, `pnpm test` 126/126, Durable Object local smoke qua restart, `pnpm build` đạt 35 module.
+- POC recovery mới thu hồi credential, challenge và session hiện có trong transaction khi admin giả phát hành invite. Login bị từ chối cho tới đăng ký lại; invite một lần, chỉ lưu hash, TTL 24 giờ; admin giả có thể cấp lại nếu mất invite. Có nút UI local kèm xác nhận và ghi rõ tác động.
+- Quyết định/đính chính: mục P2 ngày 27/11 về nhiều passkey ghi recovery policy còn thiếu. Phần semantics recovery trong fixture tổng hợp nay đã có bằng chứng local; giới hạn còn lại là browser/device, xác minh danh tính, audit, policy vận hành, Cloudflare telemetry và review bảo mật. P2 vẫn mở; không tạo tài khoản thật hoặc deploy.
+
+## 27/11/2026 - bổ sung kiểm tra recovery UI P2
+
+- Nguồn/bằng chứng: thử mở `http://127.0.0.1:5178/` trên Thorium sau khi Vite báo ready; browser hiển thị `ERR_CONNECTION_TIMED_OUT` cho localhost.
+- Kết quả: process Worker/Vite chạy được trong sandbox nhưng browser desktop không truy cập được loopback đó. Không thấy giao diện; không coi recovery UI đã được xác minh. Cập nhật `specs/tasks-and-gates.md`, `specs/p2-auth-assessment.md` và `HANDOFF.md` để ghi đúng giới hạn.

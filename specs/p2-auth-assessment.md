@@ -41,7 +41,7 @@ Cloudflare Access/IdP là hướng thay thế tốt nếu người dùng có ema
 ## Cổng P2 còn lại
 
 1. Hoàn thiện POC bằng tài khoản giả: kiểm tra enrollment riêng từng tài khoản, challenge dùng một lần, sai origin, user verification, đăng nhập, khóa, thu hồi/thay phiên và storage sau khi DO được tái tạo.
-2. Kiểm tra authenticator thật theo user gesture trên desktop và iPhone Safari với hostname HTTPS/RP ID phù hợp; hoàn thiện khôi phục passkey, mất thiết bị và thu hồi enrollment.
+2. Kiểm tra authenticator thật theo user gesture trên desktop và iPhone Safari với hostname HTTPS/RP ID phù hợp; vận hành thử quy trình khôi phục đã duyệt. POC local nay mô phỏng thu hồi mọi passkey/session/challenge và đăng ký lại bằng invitation recovery một lần, nhưng chưa xác minh danh tính, ghi audit admin hoặc thay thế quy trình vận hành.
 3. Đo CPU, wall, lỗi runtime và quota bằng request HTTP hoặc trigger có telemetry truy xuất được trên Cloudflare; lần thử 19/11 không trả event nên không có số đo. Báo nhiều mẫu và cấu hình. Worker thử nghiệm phải được đưa về idle sau phép đo.
 4. P2 chỉ đạt khi có review bảo mật, bằng chứng thực thi Cloudflare và quy trình onboarding/khôi phục được vận hành thử. Khi chưa đạt, không tạo tài khoản thật hoặc nối identity vào P4/P5.
 
@@ -74,3 +74,9 @@ Hướng dẫn chạy lại authenticator ảo trong Edge và cổng HTTPS hostn
 - Local-only Durable Object smoke consume invitation tổng hợp bằng một credential fixture được định nghĩa phía server. Sau khi restart Wrangler cùng persistence tạm, Durable Object xác minh ID, public key bytes, counter và metadata trong storage; API smoke chỉ trả boolean và kết quả là `persisted: true`.
 - Method smoke bypass xác minh WebAuthn response và không nhận hoặc trả credential do client gửi. Đây chỉ là bằng chứng serialization/storage của state giả qua restart, không phải đăng ký passkey hoàn chỉnh hoặc credential do authenticator tạo qua browser.
 - `npm test --prefix poc/auth/webauthn` đạt 22/22; Durable Object smoke đạt qua restart. P2 vẫn cần khóa vật lý/iOS, recovery drill, CPU Cloudflare có telemetry và review bảo mật.
+
+## Cập nhật P2 ngày 27/11/2026 - recovery giả lập khi mất mọi thiết bị
+
+- POC local có nút recovery với xác nhận. Khi admin giả local phát hành invite, state transaction thu hồi toàn bộ credential cũ, session và challenge ngay; người dùng không đăng nhập được trong lúc chưa có credential. Invitation dùng một lần, chỉ lưu hash, hết hạn sau 24 giờ; có thể phát hành lại nếu bị thất lạc.
+- WebAuthn test đạt 26/26, full test 126/126, Durable Object local smoke kiểm tra thu hồi/re-enrollment và persistence qua restart; build đạt. Đã thử recovery UI trên Thorium nhưng không tải được localhost (`ERR_CONNECTION_TIMED_OUT`); chưa có xác minh UI.
+- Đây không phải quy trình vận hành: admin chưa được xác thực/phân quyền, không kiểm tra danh tính người yêu cầu và không có audit trail. P2 vẫn chờ policy/owner review, authenticator thật và iOS, Cloudflare telemetry/CPU, security review và drill quy trình đã duyệt. Không có account thật hay deploy.

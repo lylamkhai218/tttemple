@@ -194,6 +194,39 @@ try {
   assert.equal((await smoke('/__smoke/credential/check-synthetic-persistence', { backup: true })).persisted, true);
   assert.equal((await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json())).credentialCount, 2);
 
+  const sessionBeforeRecovery = await smoke('/__smoke/session/issue');
+  const recoveryInvite = await smoke('/__smoke/enrollment/issue-recovery');
+  assert.equal((await smoke('/__smoke/session/validate', { token: sessionBeforeRecovery.token })).valid, false);
+  assert.equal((await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json())).credentialCount, 0);
+  const unavailableDuringRecovery = await post('/api/webauthn/authenticate/options', {});
+  assert.equal(unavailableDuringRecovery.status, 409);
+  assert.equal((await unavailableDuringRecovery.json()).error, 'credential_not_registered');
+
+  await stopWorker(worker);
+  worker = startWorker();
+  await waitForWorker(worker);
+  const recoveryOptionsResponse = await post('/api/webauthn/register/options', {
+    enrollmentToken: recoveryInvite.enrollmentToken,
+  });
+  assert.equal(recoveryOptionsResponse.status, 200);
+  const recoveryOptions = await recoveryOptionsResponse.json();
+  assert.deepEqual(recoveryOptions.options.excludeCredentials, []);
+  assert.equal((await smoke('/__smoke/enrollment/accept-synthetic-recovery-credential', {
+    enrollmentToken: recoveryInvite.enrollmentToken,
+  })).accepted, true);
+
+  await stopWorker(worker);
+  worker = startWorker();
+  await waitForWorker(worker);
+  assert.equal((await smoke('/__smoke/credential/check-synthetic-persistence', { recovery: true })).persisted, true);
+  assert.equal((await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json())).credentialCount, 1);
+  const recoveredAuthentication = await post('/api/webauthn/authenticate/options', {});
+  assert.equal(recoveredAuthentication.status, 200);
+  const recoveredOptions = await recoveredAuthentication.json();
+  assert.deepEqual(recoveredOptions.options.allowCredentials.map(({ id }) => id), [
+    'synthetic-recovery-smoke-credential',
+  ]);
+
   const firstSession = await smoke('/__smoke/session/issue');
   const secondSession = await smoke('/__smoke/session/issue');
   assert.equal((await smoke('/__smoke/session/validate', { token: firstSession.token })).valid, false);
@@ -217,7 +250,7 @@ try {
   await waitForWorker(worker);
   const lockedState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
   assert.equal(lockedState.locked, true);
-  console.log('Durable Object local smoke passed: challenge replay rejected, two synthetic passkeys persisted after restart and were offered for registration/login, one session persisted and was revoked, and lock persisted after restart.');
+  console.log('Durable Object local smoke passed: challenge replay rejected; two synthetic passkeys were replaced through recovery; the old session was revoked; the recovery credential persisted after restart and was offered for login; session revoke and lock persisted after restart.');
 } finally {
   await stopWorker(worker);
   await removePersistentState();

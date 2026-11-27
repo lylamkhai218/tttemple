@@ -10,6 +10,7 @@ const prepareRegisterButton = document.querySelector('#prepare-register');
 const registerButton = document.querySelector('#register');
 const prepareLoginButton = document.querySelector('#prepare-login');
 const loginButton = document.querySelector('#login');
+const recoveryButton = document.querySelector('#issue-recovery');
 
 function show(message) { status.textContent = message; }
 
@@ -150,6 +151,28 @@ document.querySelector('#lock-account').addEventListener('click', async () => {
     show('Đã khóa tài khoản tổng hợp và thu hồi phiên. Khởi động lại Worker để đặt lại POC.');
   } catch (error) {
     show(`Không khóa được tài khoản thử: ${error.message}`);
+  }
+  await refreshState();
+});
+
+recoveryButton.addEventListener('click', async () => {
+  const confirmed = window.confirm('Khôi phục sẽ thu hồi mọi passkey, phiên đăng nhập và challenge hiện có. Tiếp tục trên tài khoản giả local?');
+  if (!confirmed) return;
+  try {
+    const result = await api('/__smoke/enrollment/issue-recovery', {
+      method: 'POST',
+      body: { adminCode: adminCode.value },
+    });
+    state.sessionToken = '';
+    state.authentication = null;
+    state.registration = null;
+    loginButton.disabled = true;
+    registerButton.disabled = true;
+    enrollmentToken.value = result.enrollmentToken;
+    show('Thiết bị cũ và phiên đã bị thu hồi. Dùng mã khôi phục một lần để đăng ký passkey mới.');
+  } catch (error) {
+    enrollmentToken.value = '';
+    show(`Không phát hành được mã khôi phục: ${error.message}`);
   }
   await refreshState();
 });
