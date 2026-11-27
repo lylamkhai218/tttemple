@@ -12,12 +12,15 @@
     <main>
       <p class="eyebrow">POC cục bộ - chỉ tài khoản giả</p>
       <h1>Thử đăng nhập bằng passkey</h1>
-      <p class="notice">Chỉ dùng tài khoản giả. POC chạy với Durable Object local; mã đăng ký và mã quản trị chỉ là giá trị demo. Không triển khai lên Cloudflare.</p>
+      <p class="notice">Chỉ dùng tài khoản giả. POC chạy với Durable Object local; mã quản trị demo chỉ để phát hành mã đăng ký dùng một lần. Không triển khai lên Cloudflare.</p>
 
       <section aria-labelledby="enroll-heading">
         <h2 id="enroll-heading">1. Đăng ký passkey thử</h2>
-        <label for="enrollment-code">Mã thử cục bộ</label>
-        <input id="enrollment-code" autocomplete="off" value="local-demo-only">
+        <label for="admin-code">Mã quản trị demo local</label>
+        <input id="admin-code" autocomplete="off" value="local-demo-only">
+        <button id="issue-invite" type="button">Phát hành mã đăng ký thử</button>
+        <label for="enrollment-token">Mã đăng ký riêng, chỉ hiện một lần</label>
+        <input id="enrollment-token" autocomplete="off" readonly>
         <button id="prepare-register" type="button">Chuẩn bị đăng ký</button>
         <button id="register" type="button" disabled>Tạo passkey trên thiết bị</button>
       </section>

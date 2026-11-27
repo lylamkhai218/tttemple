@@ -402,3 +402,290 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Commit `fcabbe15911a7b72a4dae060e5f828ccbad70aab` đã push lên `progress/2026-11-18`. GitHub Actions run [44559409512](https://github.com/lylamkhai218/tttemple/actions/runs/44559409512) hoàn tất thành công: 67/67 test, build, Wrangler deploy dry-run và smoke Durable Object SQLite local. CI cài dependencies WebAuthn qua `npm ci` từ lockfile; smoke xác nhận challenge replay bị từ chối, session mới nhất tồn tại qua restart rồi thu hồi đúng, trạng thái khóa còn qua restart.
 - Đây là CI runner và Wrangler local, không phải Cloudflare remote, không chạy HTTPS với cert thật và không dùng authenticator trên desktop/iPhone. P2 vẫn chưa đạt nghiệm thu thiết bị hoặc bảo mật.
 - Nguồn: GitHub Actions run [44559409512](https://github.com/lylamkhai218/tttemple/actions/runs/44559409512), commit `fcabbe15911a7b72a4dae060e5f828ccbad70aab`.
+
+## 25/11/2026 - P2 chặn race giữa đăng ký passkey và khóa tài khoản
+
+- Rà luồng đăng ký phát hiện tài khoản được kiểm tra chưa khóa trước khi xác minh WebAuthn, nhưng credential được ghi ở transaction khác. Nếu thao tác khóa hoàn tất trong khoảng đó, credential vẫn có thể được lưu vào tài khoản đã khóa.
+- Thêm điều kiện `onlyIfUnlocked` vào transaction `setCredential()` và bật điều kiện này khi Worker ghi credential sau xác minh. Trạng thái khóa và credential hiện được kiểm tra/cập nhật nguyên tử trong cùng transaction.
+- Đây là thay đổi mã cục bộ ngày 25/11/2026; chưa chạy test, build hoặc CI trong lượt này. P2 vẫn chưa đạt vì chưa có authenticator thật, HTTPS hostname/certificate đã tin cậy, CPU telemetry Cloudflare truy xuất được, phương án phục hồi hoặc review bảo mật.
+- Nguồn/bằng chứng: `poc/auth/webauthn/poc-state.mjs`, `poc/auth/webauthn/worker.mjs`, và diff checkout ngày 25/11/2026. Không deploy hoặc thay đổi cấu hình Cloudflare.
+
+## 25/11/2026 - P3 chuẩn bị hợp đồng quản trị tài khoản
+
+- Thêm `specs/p3-account-management-prep.md` để nối FR03/FR08, UF01/UF02/UF09/UF11, KR08 và `admin_action` với mô hình khái niệm, kiểm soát quyền server-side, audit và checklist acceptance; thêm `poc/accounts/synthetic-fixture.mjs` với dữ liệu công ty/tài khoản giả để chuẩn bị các nhánh trạng thái.
+- Ghi rõ P2 vẫn chặn triển khai; không chọn database, cơ chế xác thực, chuẩn username, onboarding, thời gian lưu audit hoặc hành vi phiên khi đổi công ty. Không đưa danh sách người dùng/công ty thật vào repo.
+- Trạng thái: tài liệu chuẩn bị thiết kế; chưa có chức năng P3, tài khoản thật hoặc acceptance test chạy. Nguồn/bằng chứng: `specs/p3-account-management-prep.md`, `specs/tasks-and-gates.md`, `specs/traceability.md`, AP UF11 và diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P3 thêm catalog miền cục bộ cho fixture giả
+
+- Thêm `poc/accounts/account-catalog.mjs` để mô phỏng tạo player, khóa tài khoản, đổi công ty và ghi `admin_action` trong bộ nhớ; thêm README nêu giới hạn.
+- Catalog chỉ dùng `synthetic-fixture.mjs`, không có credential reset, phiên xác thực, database, endpoint hoặc tích hợp game. Role check với actor ID fixture chỉ mô phỏng luồng; không phải kiểm soát truy cập. So sánh username hiện chính xác và chưa chốt chuẩn phân biệt hoa/thường.
+- Trạng thái: POC miền cục bộ, chưa chạy test/build/CI và chưa đạt P3. P2 cùng các quyết định danh sách username/công ty, quyền quản trị và onboarding vẫn chặn triển khai thật. Nguồn/bằng chứng: `poc/accounts/`, `specs/p3-account-management-prep.md`, và diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P3 giữ tài khoản mới ở trạng thái chờ trong POC
+
+- Rà mô hình thấy tạo tài khoản `active` khi onboarding chưa được định nghĩa có thể gây hiểu nhầm về khả năng đăng nhập. Catalog giả nay tạo người chơi ở trạng thái `pending`; trạng thái này chỉ dùng trong bộ nhớ và không phải chính sách sản phẩm đã duyệt.
+- Nguồn/bằng chứng: `poc/accounts/account-catalog.mjs`, `poc/accounts/README.md`, `specs/p3-account-management-prep.md`; chưa chạy test/build/CI.
+
+## 25/11/2026 - P4 dọn presence khi WebSocket lỗi
+
+- Luồng `webSocketClose` trước đây thông báo player rời phòng, còn `webSocketError` chỉ đóng socket. Khi có lỗi socket, các client khác có thể giữ player cũ trong presence.
+- Dùng chung handler đóng/lỗi, đánh dấu attachment và WeakSet trong vòng đời object để tránh phát lặp thông báo `left` và event disconnect; lỗi socket vẫn được đóng với code 1011.
+- Thay đổi mã local, chưa chạy test/build/CI. P4 vẫn là POC một máy; không deploy và không đổi xác thực hoặc danh tính người chơi.
+- Nguồn/bằng chứng: `poc/multiplayer/worker.mjs`, `poc/multiplayer/README.md`, diff checkout ngày 25/11/2026. Cloudflare mô tả các handler WebSocket close/error và attachment ở [Use WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/); tài liệu API hỗ trợ đọc attachment trong close handler.
+
+## 25/11/2026 - P5 lưu operation ID chưa xác nhận trong UI local
+
+- Rà luồng `countBead()` thấy operation ID chỉ nằm trong biến JavaScript; nếu tab tải lại hoặc đóng sau khi server ghi nhưng trước khi client nhận xác nhận, lượt sau có thể sinh ID mới và cộng trùng thao tác chưa rõ kết quả.
+- UI local nay lưu riêng mỗi operation ID chờ trong `localStorage`, giữ mã qua timeout và thử tối đa 10 mục khi game khởi động/mở tràng hạt. Worker D1 local nhận lại cùng ID nên khóa idempotency hiện có tiếp tục áp dụng; mục chỉ bị xóa khỏi trình duyệt sau phản hồi thành công.
+- Trạng thái: POC local với danh tính giả; chưa chạy test/build/CI. Chưa chứng minh browser storage bị xóa, mất D1, mạng thật, D1 triển khai hoặc auth. Không deploy và không lưu credential/token.
+- Nguồn/bằng chứng: `src/beads-local.js`, `src/main.js`, `poc/beads/README.md`, `poc/beads/bead-store.mjs`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P6 phân biệt lỗi WebGL 2 với lỗi tải game
+
+- Fallback ở `src/boot.js` trước đây chỉ báo chung khi dynamic import game thất bại. Nay thử tạo WebGL 2 context sau lỗi; nếu thất bại thì hiện mã `WEBGL2_UNAVAILABLE`, còn nếu tạo được thì hiện `GAME_LOAD_FAILED`. Console chỉ ghi mã và tên loại exception, không ghi message hoặc dữ liệu thiết bị.
+- Đây là cải thiện chẩn đoán phía client, không chứng minh nguyên nhân incident Safari ngày 18/11 hoặc HTTP status của chunk. Chưa chạy test/build hay thử trên iPhone Safari/Android thật; không deploy.
+- Nguồn/bằng chứng: `src/boot.js`, `src/main.js`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P7 thêm mã hỗ trợ cục bộ cho lỗi khởi động
+
+- Fallback khởi động trong `src/boot.js` nay tạo ID ngẫu nhiên 12 ký tự hex qua Web Crypto, hiển thị cùng mã lỗi và đưa vào `data-reference-id` cùng bản ghi console. Nếu Web Crypto không sẵn sàng, UI ghi `unavailable`.
+- ID chỉ giúp người dùng và kỹ thuật tham chiếu cùng một báo lỗi phía client; chưa gửi telemetry, không được giữ bền vững và không thể tra trực tiếp trong Cloudflare. Runbook nêu rõ cần dùng mã lỗi, thời điểm và Worker/version để điều tra thủ công. P7 vẫn chưa đạt vì chưa có client-event ingestion, owner vận hành và đối chiếu trace tới request.
+- Chưa chạy test/build/CI, chưa thử Safari/Android thật và không deploy. Nguồn/bằng chứng: `src/boot.js`, `docs/observability-runbook.md`, `specs/tasks-and-gates.md`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P7 chuẩn hóa client_error ở console
+
+- Thêm `src/telemetry/client-error.js`: ánh xạ mã khởi động sang `WEBGL_ERROR` hoặc `LOAD_ERROR`, tạo event theo contract hiện có, gắn mã hỗ trợ vào `reference_id` và `correlation_id`, rồi chỉ ghi JSON đã qua `validateEvent()` vào console.
+- Event không chứa message/stack, dữ liệu thiết bị, user ID hoặc nội dung tự do. Đây vẫn là ghi nhận cục bộ phía trình duyệt; không có endpoint gửi, lưu bền vững hoặc tra Cloudflare. Owner vận hành và đối chiếu trace với request còn thiếu.
+- Chưa chạy test/build/CI, chưa thử thiết bị thật và không deploy. Nguồn/bằng chứng: `src/telemetry/client-error.js`, `src/boot.js`, `src/telemetry/contract.js`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P7 chuẩn bị collector Worker tắt mặc định
+
+- Worker thử có route `POST /api/telemetry`, chỉ chạy khi `TELEMETRY_ENABLED=true`; client chỉ gửi khi build đặt `VITE_TELEMETRY_ENABLED=true`. Collector từ chối request khác origin, MIME không đúng, body vượt 4 KiB, JSON lỗi hoặc event ngoài allowlist `client_error`; correlation ID phải trùng reference ID. Chỉ event hợp lệ được ghi console Worker.
+- Hai cờ chưa bật, chưa deploy và chưa có rate limiting, kho event chuyên dụng hoặc chống trùng `event_id`. Trước khi bật còn cần owner, quota/retention review và kiểm tra log sau deploy; chưa chứng minh ghép event với trace cụ thể. Không ghi header, user-agent, IP, stack hoặc text tùy ý vào event.
+- Chưa chạy test/build/CI hoặc Worker local. Nguồn/bằng chứng: `poc/vite-preview/worker.mjs`, `src/telemetry/client-error.js`, `poc/vite-preview/README.md`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - Làm rõ lưu trữ log P7
+
+- Cụm “chưa có kho event chuyên dụng” chỉ nói ứng dụng chưa có database/queue và chưa dedupe `event_id`; không phủ nhận cấu hình Cloudflare Workers Logs hiện bật persist. Collector mới chỉ gọi `console.log()` cho event hợp lệ, còn thời hạn và khả năng tra cứu phụ thuộc cấu hình Logs/Observability của Worker.
+- Nguồn/bằng chứng: `poc/vite-preview/wrangler.jsonc`, `poc/vite-preview/worker.mjs`, `docs/observability-runbook.md`.
+
+## 25/11/2026 - P7 thêm rate limit binding cho collector
+
+- Thêm binding `CLIENT_ERROR_LIMITER` với ngưỡng dự thảo 60 request/phút/location, key chung `client-error`; Worker trả 429 khi ngưỡng báo vượt và 503 nếu binding không khả dụng. Collector kiểm tra binding trước khi đọc body để chặn burst request hợp lệ về method/origin/MIME.
+- Cloudflare mô tả limit là xấp xỉ và tách theo location; key chung có thể chặn event của người dùng hợp lệ trong cùng location. Ngưỡng 60 chưa được owner duyệt. `namespace_id` `992511251` chưa kiểm tra trùng trên toàn account. Hai cờ telemetry vẫn tắt; không deploy. Rate limiting này không phải giới hạn bảo mật nghiêm ngặt.
+- Chưa chạy test, build, Worker local hoặc deploy. Nguồn/bằng chứng: schema Wrangler local 4.164.0, `poc/vite-preview/wrangler.jsonc`, `poc/vite-preview/worker.mjs`; [Cloudflare Rate Limiting](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
+
+## 25/11/2026 - P7 kiểm tra namespace rate limit hiện có
+
+- Cloudflare API read-only liệt kê 3 Worker trong account (`tttemple`, `tttemple-auth-poc`, `tttemple-vite-test`) và đọc settings bindings của từng Worker; không Worker nào đang có binding loại `ratelimit`. Namespace dự thảo `992511251` không trùng với binding trong danh sách hiện được API trả về.
+- Đây chỉ là kiểm tra trạng thái hiện tại; xác nhận lại trước deploy vì cấu hình account có thể đổi. Không sửa cấu hình Cloudflare và không deploy. Threshold 60/phút/location vẫn cần owner duyệt.
+- Nguồn/bằng chứng: Cloudflare API GET list Worker scripts và GET settings cho từng script, ngày 25/11/2026.
+
+## 25/11/2026 - P6 trì hoãn tải âm thanh mõ
+
+- `src/main.js` trước đây đặt `mokugyoAudio.preload='auto'`, khiến trình duyệt được yêu cầu tải file MP3 khoảng 45 KB trước khi người chơi chọn gõ mõ. Đổi sang `preload='none'` để trình duyệt chờ đến lúc phát âm thanh mới tải.
+- Tác động dự kiến là bỏ một request âm thanh khỏi lần vào game nếu người chơi chưa dùng mõ. Đây là mục tiêu theo thuộc tính media, chưa đo network trên browser; chưa chạy build/test hoặc thử trên điện thoại.
+- Nguồn/bằng chứng: `src/main.js`, `src/assets/SOUNDS.md`, `HANDOFF.md`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - Làm rõ tác động preload âm thanh P6
+
+- `preload='none'` là gợi ý cho trình duyệt, không đảm bảo mọi browser bỏ request trước thao tác phát. Mục trước ghi tác động dự kiến; chỉ đo network mới xác nhận hành vi thực tế.
+- Nguồn/bằng chứng: `src/main.js` và thuộc tính `HTMLMediaElement.preload`.
+
+## 25/11/2026 - P6 trì hoãn tải ảnh trong chính điện
+
+- `createInterior()` trước đây tải và tạo texture ảnh Phật ngay khi game khởi động dù ảnh chỉ nằm bên trong chính điện. Nay tạo panel màu nền trước và chỉ bắt đầu `TextureLoader` khi cửa chính điện mở lần đầu; bộ cờ ngăn tải lặp.
+- File WebP hiện 57.164 byte. Mục tiêu là dời request và decode khỏi lần vào game nếu người chơi chưa mở cửa; chưa đo network, decode hoặc độ trễ khi mở cửa trên browser thật.
+- Chưa chạy test/build, chưa nghiệm thu thiết bị và không deploy. Nguồn/bằng chứng: `src/interior.js`, `src/main.js`, `src/assets/buddha-reference.webp`, diff checkout ngày 25/11/2026.
+
+## 25/11/2026 - P6 dừng vòng render khi tab ẩn
+
+- `tick()` trước đây luôn xếp frame tiếp theo bằng `requestAnimationFrame`; khi tab ẩn, handler chỉ xóa input. Nay dừng frame đang chờ khi `document.hidden`, khởi động lại khi tab hiện và reset clock để delta không tính thời gian nền. Bộ tích lũy `sceneElapsed` giữ tiến trình animation qua thời gian hiển thị.
+- Thay đổi hướng tới giảm công việc render và tiêu thụ pin khi tab chạy nền; chưa đo FPS, CPU hoặc pin trên browser/điện thoại.
+- Chưa chạy test/build/CI, chưa thử thiết bị thật và không deploy. Nguồn/bằng chứng: `src/main.js`, diff checkout ngày 25/11/2026.
+
+## 27/11/2026 - P6 tôn trọng prefers-reduced-motion
+
+- Khi `prefers-reduced-motion: reduce` bật, game bỏ cập nhật chuyển động môi trường của mây, cá, tre, nước, lá và khói; pulse nghi lễ không khởi chạy và vòng được đặt về tỷ lệ/độ mờ tĩnh. Nếu thiết lập đổi trong lúc chơi, pulse đang diễn ra được dừng. Hiệu ứng khói mới không được tạo ở chế độ này. Điều khiển do người chơi chủ động, gồm di chuyển và camera, vẫn hoạt động.
+- CSS tắt chuyển tiếp thông báo; quy tắc hiện có giữ animation hạt ở trạng thái tắt và rút transition intro còn 0,01 ms. Thay đổi này hỗ trợ một phần cho chuyển động UI/cảnh, chưa phải đánh giá đầy đủ khả năng truy cập hoặc xác nhận mọi chuyển động.
+- Chưa chạy test, build, browser/CI hay nghiệm thu thiết bị; không deploy. P6 tiếp tục mở. Nguồn/bằng chứng: `src/main.js`, `src/style.css`, `src/intro.css`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P6 gom lá rơi bằng InstancedMesh
+
+- 32 lá rơi trước đây là 32 `Mesh` cùng dùng một geometry/material. Nay lưu transform và trạng thái animation thành dữ liệu thuần, rồi ghi ma trận lên một `InstancedMesh`; ước lượng theo cấu trúc giảm từ 32 draw call xuống 1 cho nhóm lá. Ma trận cập nhật theo frame khi giảm chuyển động không bật; trạng thái static ban đầu giữ nguyên khi người dùng bật giảm chuyển động.
+- Bounding sphere được tính từ vị trí khởi tạo và nới bán kính 0,5 để chứa khoảng dịch chuyển và điểm hồi vị; chuyển động ngang được giới hạn trong bán kính 1,25 quanh cây để giữ instance trong vùng đã tính. Đây là xử lý culling theo cấu trúc mã, chưa kiểm tra hình ảnh hoặc xác nhận biên culling trong renderer.
+- Chưa chạy test, build, browser/CI hoặc thiết bị; chưa đo draw call/FPS thực tế; không deploy. P6 vẫn mở. Nguồn/bằng chứng: `src/main.js`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P6 điều chỉnh nhóm instance lá để giữ frustum culling
+
+- Đính chính thiết kế ở mục P6 ngay trước đó: thay vì một batch toàn sân, lá rơi hiện chia thành bốn `InstancedMesh`, mỗi batch ứng với một cụm cây và tám lá. Cách này giữ culling theo vùng và bounding sphere tĩnh bán kính 3 tại tâm từng cụm, bao phủ phạm vi x/y/z của vị trí khởi tạo, dao động và hồi vị theo giới hạn trong mã.
+- Tối đa 32 mesh hiển thị được gom còn bốn draw call, tức giảm tối đa 28 nếu cả 32 lá đều nằm trong khung nhìn. Số draw call thực tế phụ thuộc góc camera và chưa được đo; thay đổi cũng chưa được kiểm tra hình ảnh/renderer.
+- Chưa chạy test, build, browser/CI hoặc thiết bị; không deploy. P6 vẫn mở. Nguồn/bằng chứng: `src/main.js`, review cấu trúc culling ngày 27/11/2026.
+
+## 27/11/2026 - P6 instancing trụ tường theo cạnh sân
+
+- `createGarden()` tạo 35 trụ tường cùng geometry/material nhưng trước đó mỗi trụ là một `Mesh`. Nay dùng bốn `InstancedMesh` tĩnh theo bốn cạnh; cạnh cổng trước có tám instance, ba cạnh còn lại có chín. Ma trận dịch chuyển giữ nguyên vị trí và kích thước trụ.
+- Khi cả 35 trụ nằm trong khung nhìn, cấu trúc chuyển từ tối đa 35 draw call sang tối đa 4, giảm tối đa 31. Mỗi cạnh có bounding sphere riêng để frustum culling; số draw call thực tế phụ thuộc camera và chưa đo.
+- Chưa chạy test, build, browser/CI hoặc thiết bị; chưa xem ảnh để so hình học; không deploy. P6 vẫn mở. Nguồn/bằng chứng: `src/garden.js`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P6 gom lá súng và hoa quanh hồ
+
+- Bảy lá súng và bảy bông hoa ở hồ trước đây tạo thành 14 `Mesh` riêng, dù dùng chung pad geometry và hai màu flower geometry. Nay lá súng dùng một `InstancedMesh`; hoa chia hai batch theo hai vật liệu, bốn instance màu thứ nhất và ba instance màu thứ hai.
+- Cấu trúc giảm từ tối đa 14 draw call xuống 3 khi toàn cụm hiển thị, tức tối đa 11 ít hơn. Bounding sphere tính riêng sau khi nạp ma trận từng batch để frustum culling theo cụm hồ.
+- Chưa chạy test, build, browser/CI hoặc thiết bị; chưa đo draw call/FPS hoặc xem hình ảnh sau đổi; không deploy. P6 vẫn mở. Nguồn/bằng chứng: `src/garden.js`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P6 instancing các phần đèn đá
+
+- Bốn đèn đá trước đây gồm 28 mesh hộp/mái. Các hộp dùng một geometry chung với ba vật liệu; mái dùng một geometry và vật liệu đã có. Nay tạo tám `InstancedMesh`: bốn loại phần/vật liệu theo hai hàng z, giữ nguyên tọa độ, scale và góc quay.
+- Cấu trúc giảm từ tối đa 28 draw call xuống 8 khi toàn bộ đèn hiển thị, tức tối đa 20 ít hơn. Bốn batch theo từng hàng/material/geometry có bounding sphere riêng để culling.
+- Chưa chạy test, build, browser/CI hoặc thiết bị; chưa đo draw call/FPS hoặc xem hình ảnh sau đổi; không deploy. P6 vẫn mở. Nguồn/bằng chứng: `src/garden.js`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P4 khôi phục kết nối local sau BFCache
+
+- Client multiplayer local trước đây dừng nhịp gửi và đóng socket trên `pagehide`, nhưng `stopped` không được reset nếu browser phục hồi cùng document từ back-forward cache. Nay `pageshow` với `persisted=true` mở lại socket và nhịp gửi; `welcome` xóa presence cũ rồi dựng roster từ snapshot hiện tại. Handler của socket cũ bị bỏ qua sau khi connection mới được gán để tránh reconnect kép.
+- Đây chỉ sửa vòng đời của POC anonymous localhost. Server tiếp tục cấp player ID mới và spawn position; không thêm identity/session hoặc khôi phục player giữa các tab.
+- Chưa kiểm tra browser BFCache, test/build/CI hoặc hai thiết bị; không deploy. P4 vẫn là local POC, P1/P2 tiếp tục chặn multiplayer online. Nguồn/bằng chứng: `src/multiplayer-dev.js`, `poc/multiplayer/README.md`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - P4 tạm dừng nhịp gửi ở tab nền
+
+- Client POC local trước đây gửi snapshot vị trí mỗi 100 ms ngay cả khi document bị ẩn. Nay `visibilitychange` dừng timer vị trí và retry timer; socket đang mở được giữ để presence trong phòng không phát thông báo rời. Khi tab hiện lại, timer chạy lại; nếu socket đã đóng trong lúc ẩn, client kết nối mới.
+- Khi khởi động trang đã ẩn, kết nối và timer chờ tới khi trang hiện. Cổng `pagehide`/BFCache hiện vẫn đóng và phục hồi socket như mục P4 liền trước.
+- Chưa kiểm tra browser, tab suspension, test/build/CI hoặc hai thiết bị; không deploy. Đây chỉ là giảm traffic của POC localhost, P4/P1/P2 chưa đạt online. Nguồn/bằng chứng: `src/multiplayer-dev.js`, `poc/multiplayer/README.md`, diff checkout ngày 27/11/2026.
+
+## 27/11/2026 - Khôi phục test WebAuthn và sửa fixture geo-access
+
+- `npm ci --prefix poc/auth/webauthn` cài 26 package theo `package-lock.json`; dependency `@simplewebauthn/server` trước đó thiếu trong checkout local đã được khôi phục. NPM báo không có lỗ hổng trong 27 package được audit.
+- Fixture trong `tests/geo-access.test.js` gửi request giả không có thuộc tính `url`, trong khi Worker dùng `new URL(request.url)` để định tuyến. Fixture nay có URL HTTPS tổng hợp; không đổi chính sách địa lý hay Worker production.
+- Ba file test lỗi trước đó đạt 7/7; `pnpm test` đạt 67/67. Đây là test local, không thay đổi cổng triển khai P1/P2 hay trạng thái P4 online.
+- Nguồn/bằng chứng: `poc/auth/webauthn/package.json`, `poc/auth/webauthn/package-lock.json`, `tests/geo-access.test.js`, đầu ra `npm ci` và `pnpm test` ngày 27/11/2026.
+
+## 27/11/2026 - Triển khai pilot multiplayer công khai có giới hạn
+
+- Theo yêu cầu người dùng triển khai multiplayer để nhiều người có thể cùng vào chơi, tạo Worker mới `tttemple-multiplayer-online` tại `https://tttemple-multiplayer-online.khaill22t89.workers.dev`. Worker dùng `online-worker.mjs`, static assets và Durable Object SQLite `OnlineRoom`; cấu hình tách khỏi `tttemple-vite-test` và POC local. Một tên phòng cố định ngăn client tạo tùy ý nhiều Durable Object; sức chứa tối đa 20 kết nối.
+- Wrangler dry-run và deploy ngày 27/11 thành công; deployment version `60e1c91d-14ad-41fa-a279-077a45836097`, Worker báo binding `ROOM (OnlineRoom)` và `ASSETS`. `pnpm test` đạt 67/67; `pnpm build` thành công với cảnh báo chunk JavaScript trên 500 kB. Integration Worker local xác nhận health/assets, route API sai 404, HTTP thường 426, Origin khác bị 403, hai client cùng phòng, di chuyển hợp lệ, từ chối teleport/vị trí ngoài giới hạn, reconnect snapshot, cửa, chat/rate limit và giới hạn 20.
+- Browser trên URL công khai xác nhận hai tab độc lập cùng báo `2/20`; nhấn giữ điều khiển di chuyển ở tab thứ nhất làm avatar tương ứng chuyển vị trí ở tab thứ hai; tin nhắn chat thử xuất hiện ở tab thứ hai. Đây là kiểm tra hai phiên browser cùng máy, không phải thử hai thiết bị hoặc mạng riêng, không phải kiểm thử 20 người hay load Cloudflare.
+- Pilot mở Internet và ẩn danh, không đăng nhập/phân quyền, không kiểm duyệt chat và không lưu chat server. P1/P2 vẫn chưa đạt; pilot không thay đổi các cổng tài khoản hoặc nghiệm thu sản phẩm nội bộ. Chưa rà soát bảo mật toàn diện, tải, quota Cloudflare, iPhone/Android hoặc khôi phục BFCache. Bản deploy không được coi là nghiệm thu production.
+- Nguồn/bằng chứng: `poc/multiplayer/online-worker.mjs`, `poc/multiplayer/game-room.mjs`, `poc/multiplayer/wrangler.online.jsonc`, `src/multiplayer-dev.js`, `src/main.js`, output `pnpm test`, `pnpm build`, Wrangler dry-run/deploy và browser kiểm tra công khai ngày 27/11/2026.
+
+## 27/11/2026 - Tên người chơi, vị trí sinh và phản hồi nghi lễ góc nhìn thứ nhất
+
+- Bổ sung chuẩn hóa tên hiển thị, nhãn trên avatar và broadcast đổi tên; tên do khách tự khai vẫn không phải danh tính xác thực. Server chọn điểm sinh tách nhau cho phòng 20 người. Worker local `TestRoom` kế thừa `GameRoom` để kiểm tra cùng luồng tên và spawn như pilot.
+- Gắn camera vào scene và đặt dụng cụ góc nhìn thứ nhất lên lớp hiển thị trước cảnh; browser local xác nhận dùi hiện/vung khi gõ chuông và cây hương hiện khi thắp hương. Hai phiên local cùng phòng hiển thị hai tên tách nhau; đổi tên một phiên lan sang phiên còn lại.
+- Chủ sản phẩm đã gửi roster nhân sự ngoài repository và chốt username theo tên gọi cuối + chữ cái đầu các phần trước, cùng điểm +1 cho mỗi nghi lễ được chấp nhận và +1 cho mỗi hạt được xác nhận. Không ghi họ tên hoặc username cá nhân vào mã, tài liệu hay lịch sử. Chưa tạo tài khoản hoặc bảng điểm thật: P2 chưa chọn xác thực, chưa có company mapping/onboarding, và tên guest không đủ tin cậy để khóa quyền hoặc điểm.
+- Chuẩn bị Worker alias `ttt` qua service binding tới Worker online. Dry-run alias và Worker online đạt; chưa deploy. Wrangler `whoami` không truy cập DNS Cloudflare API trong môi trường này, không có `CLOUDFLARE_API_TOKEN` hoặc `CLOUDFLARE_ACCOUNT_ID`. URL dài hiện tại tiếp tục là URL đang hoạt động; alias dự kiến chưa được xác nhận.
+- Bằng chứng local ngày 27/11: `pnpm test` 74/74; `pnpm build` thành công với chunk chính 544,95 kB và cảnh báo trên 500 kB; `node poc/multiplayer/check-local.mjs` xác nhận spawn tách, tên broadcast, movement, teleport bị từ chối, reconnect và giới hạn 20; browser local xác nhận tên cùng hai hoạt ảnh. Không deploy; chưa thử thiết bị/mạng riêng.
+- Nguồn/bằng chứng: `poc/multiplayer/name-rules.mjs`, `poc/multiplayer/spawn-rules.mjs`, `poc/multiplayer/game-room.mjs`, `poc/multiplayer/worker.mjs`, `poc/multiplayer/short-alias-worker.mjs`, `poc/multiplayer/wrangler.alias.jsonc`, `src/multiplayer-dev.js`, `src/main.js`, `tests/player-name.test.js`, `tests/multiplayer-spawn.test.js`, `poc/multiplayer/check-local.mjs`, đầu ra test/build/Wrangler dry-run và local browser ngày 27/11/2026.
+
+## 27/11/2026 - Chọn passkey cho tài khoản TTTemple
+
+- Chủ sản phẩm chọn passkey/WebAuthn thay cho mật khẩu mặc định dùng chung. Luồng dự kiến dùng mã đăng ký riêng, ngắn hạn, một lần cho từng tài khoản; không dùng tên tự khai làm identity và không ghi mã onboarding vào repository.
+- Đây là quyết định hướng xác thực cho sản phẩm, thay thế lựa chọn credential đang để mở. Chưa tạo tài khoản thật hoặc thay đổi Worker public. POC hiện tại vẫn một tài khoản tổng hợp và mã demo local.
+- P2 vẫn chưa đạt: còn cần hoàn thiện phát hành/thu hồi mã onboarding, phương án phục hồi passkey và quản trị, kiểm tra bằng authenticator thật, xác nhận CPU/quota trên Cloudflare cùng review bảo mật. P3 vẫn chờ ánh xạ công ty, provisioning an toàn và các cổng P2; điểm chưa được lưu bền vững.
+- Bằng chứng/nguồn: lựa chọn passkey của chủ sản phẩm trong hội thoại ngày 27/11/2026; `poc/auth/webauthn/worker.mjs`, `poc/auth/webauthn/poc-state.mjs`, `specs/p2-auth-assessment.md`. Chưa có kết quả kiểm thử mới trong mục quyết định này.
+
+## 27/11/2026 - P2 POC mã đăng ký passkey một lần
+
+- Thay mã enrollment cố định của tài khoản tổng hợp bằng token ngẫu nhiên 256 bit. Durable Object chỉ lưu SHA-256, hạn token là 24 giờ, đăng ký tiêu thụ token nguyên tử cùng thao tác lưu public credential; token hết hạn, đã dùng, tài khoản khóa hoặc đã enroll bị từ chối. Route phát hành token chỉ có trong local smoke config và dùng tài khoản giả.
+- `pnpm test` đạt 77/77; `npm test --prefix poc/auth/webauthn` đạt 22/22; `node poc/auth/webauthn/tests/durable-object-smoke.mjs` đạt với state local cô lập theo account ID ngẫu nhiên. Smoke kiểm tra invitation/challenge qua lúc DO restart, session rotation/revoke và lock persistence. Browser local xác nhận phát hành invitation cùng tạo registration options; dừng trước lời gọi authenticator nên chưa đăng ký credential trên thiết bị.
+- Build production đạt với main chunk 544,95 kB và cảnh báo trên 500 kB. Chỉ local, không deploy; P2 vẫn mở vì chưa thử authenticator thật/iOS, chưa có phép đo CPU Cloudflare có telemetry, chưa review bảo mật hoặc diễn tập phục hồi/account recovery. Không có tên nhân sự, username cá nhân, mã invite hoặc credential nào ghi vào history.
+- Nguồn/bằng chứng: `poc/auth/webauthn/poc-state.mjs`, `worker.mjs`, `worker-cloudflare.mjs`, static POC, `tests/poc-state.test.mjs`, `tests/persistent-state.test.mjs`, `tests/durable-object-smoke.mjs`, `src/telemetry/contract.js`, `docs/AP-TTTemple.html`, đầu ra test/build và local browser ngày 27/11/2026.
+
+## 27/11/2026 - P2 kiểm tra WebAuthn với authenticator ảo local
+
+- Dùng Edge InPrivate và DevTools WebAuthn virtual authenticator CTAP2/USB, bật resident key và user verification. Với tài khoản/invitation tổng hợp trên Worker Durable Object local, phát hành invitation, đăng ký credential, đăng nhập, kiểm tra session hợp lệ, revoke và xác nhận session không hợp lệ đều thành công; DevTools hiển thị một credential. Worker không được restart sau khi credential tạo, nên persistence của chính credential này chưa được xác nhận qua restart.
+- `pnpm test` đạt 77/77; `npm test --prefix poc/auth/webauthn` đạt 22/22; `node poc/auth/webauthn/tests/durable-object-smoke.mjs` đạt, xác nhận challenge replay bị từ chối, session còn qua restart rồi revoke được và trạng thái khóa còn qua restart. `pnpm build` thành công với main JavaScript chunk 544,95 kB và cảnh báo trên 500 kB. Smoke cần quyền loopback local; cấu hình/log Wrangler được chuyển vào thư mục tạm trong workspace.
+- Đây là kiểm tra browser giả lập và test local. Không thử khóa bảo mật/Windows Hello vật lý, iPhone, Android, Cloudflare remote, tải thật hoặc phục hồi tài khoản. P2 chưa đạt và không triển khai auth vào game.
+- Chủ sản phẩm xác nhận roster đã cung cấp không gắn với công ty; mô hình P3 dùng `company_id = null`, không tạo công ty giả hoặc yêu cầu ánh xạ cho nhóm này. Không ghi tên, username hoặc dữ liệu xác thực nhân sự vào repo.
+- Nguồn/bằng chứng: `poc/auth/README.md`, `specs/p2-auth-assessment.md`, `specs/p2-webauthn-device-test.md`, `specs/p3-account-management-prep.md`, đầu ra Edge local, test, smoke và build ngày 27/11/2026.
+
+## 27/11/2026 - P3 catalog giả hỗ trợ tài khoản không gắn công ty
+
+- Catalog trong bộ nhớ nay mặc định `companyId` thành `null` khi admin tạo player; company ID không null vẫn phải trỏ tới fixture hợp lệ. Tài khoản tạo mới giữ trạng thái `pending` và ghi event audit giả. Không đưa roster hoặc username nhân sự vào mã.
+- Thêm ba test tổng hợp cho tạo account không công ty/audit accepted, từ chối username trùng hoặc company ID lạ, và từ chối actor không phải admin. `pnpm test` sau thay đổi đạt 80/80.
+- Đây không phải backend, kiểm soát quyền hay provisioning thật; module catalog không nối vào game hoặc deployment. P3 vẫn chờ P2 cùng onboarding/admin/recovery, và chưa tạo tài khoản hoặc điểm thật.
+- Nguồn/bằng chứng: `poc/accounts/account-catalog.mjs`, `poc/accounts/README.md`, `tests/account-catalog.test.js`, `specs/p3-account-management-prep.md`, đầu ra `pnpm test` ngày 27/11/2026.
+
+## 27/11/2026 - P4/P5/P7/P8 tăng độ phủ kiểm tra local
+
+- Worker `wrangler.online.jsonc` chạy local với assets đã qua `check-online-local.mjs`: assets/health 200, route API lạ 404, HTTP thường 426 và WebSocket Origin khác 403. POC `wrangler.local.jsonc` qua `check-local.mjs`, `check-door-local.mjs` và `check-chat-local.mjs`: spawn/name/movement/reconnect/capacity, cửa/va chạm, chat plain-text và rate/length limit đều đạt.
+- P8 load harness trước đây giả định mọi client đứng ở `(0, 8)`, lỗi sau khi spawn được tách. Harness nay lấy vị trí từ welcome rồi dịch 0,1 m; 20 client x 5 vòng nhận 1.900/1.900 broadcast, client 21 bị từ chối, corrections/disconnect 0; p50/p95/max trên cùng máy là 22,37/35,68/40,65 ms. Abuse check cho 8 payload sai không đổi tọa độ, không broadcast move sai và room vẫn nhận move hợp lệ. Đây là một lượt localhost ngắn, không phải load test Internet hoặc 20 người thật.
+- P5 thêm `check-worker-local.mjs`: Origin khác bị 403, ghi hạt và gửi lại operation ID chỉ tăng tổng một lần. Scheduled D1 local smoke đạt duplicate/retry trước-sau commit, biên ngày ICT, account isolation và rollback transaction. Dữ liệu dùng database local mới và tổng hợp.
+- P7 thêm năm test Worker collector: disabled default, event allowlist/same-origin, country/method/content-type/body size, limiter và lỗi limiter. Cờ triển khai vẫn tắt. `pnpm test` đạt 85/85; WebAuthn unit đạt 22/22; Durable Object local smoke đạt. Hai Wrangler dry-run cho online Worker và alias đạt; build thành công với game chunk 544,95 kB (gzip 144,15 kB), còn cảnh báo >500 kB.
+- Browser local xác nhận cảnh game và góc nhìn thứ nhất hiển thị; browser back navigation quay về một người kết nối, nhưng không xác nhận trang được phục hồi từ BFCache. Không có Chrome performance trace/Lighthouse tool trong phiên; chưa đo LCP/CLS/FPS. Không thử iPhone/Android.
+- Cloudflare MCP trả account không có Worker pilot/alias, còn workers.dev subdomain khác host đang chạy. Vì vậy không deploy alias hoặc mã Worker online; URL pilot vẫn là URL cũ. P1 vẫn chờ GitHub Actions secrets/IP check/rollback; P2 chờ authenticator thật/iOS, recovery, telemetry Cloudflare và review; P3/P5 dùng account/score thật vẫn chờ P2; P4/P8 còn cần thiết bị/mạng, tải và review production; P9/P10 chưa mở do các cổng này và owner vận hành chưa chỉ định.
+- Nguồn/bằng chứng: `poc/multiplayer/check-online-local.mjs`, `check-local.mjs`, `check-door-local.mjs`, `check-chat-local.mjs`, `load-local.mjs`, `abuse-local.mjs`, `poc/beads/check-worker-local.mjs`, `worker-local.mjs`, `tests/worker-telemetry.test.js`, `poc/auth/webauthn/tests/durable-object-smoke.mjs`, đầu ra test/build/Wrangler dry-run và browser local ngày 27/11/2026.
+
+## 27/11/2026 - P6 giảm tải render trên thiết bị cảm ứng
+
+- Thêm `chooseRendererPixelRatio` để đặt trần pixel ratio theo đặc tính thiết bị: desktop giữ 1.5, pointer cảm ứng dùng 1.25, và chế độ tiết kiệm dữ liệu hoặc thiết bị báo tối đa 4 GB RAM dùng 1.0. So với renderer cap 1.5, số pixel trong backing canvas giảm khoảng 31% ở cap 1.25 và 56% ở cap 1.0; đây là ước lượng số pixel, không phải phép đo hiệu năng GPU.
+- `pnpm test` đạt 88/88, gồm ba kiểm thử ngưỡng render; `pnpm build` đạt 33 module với game chunk 545,29 kB (gzip 144,28 kB), cảnh báo chunk >500 kB vẫn còn. Browser local hiển thị game ở 1280x720; viewport giả lập 390x844 sau tải lại tạo canvas 390x844 và console không có error/warning. Browser giữ DPR 1 và pointer không coarse, nên chưa xác nhận nhánh thiết bị cảm ứng/DPR cao trong renderer.
+- Chỉ là tối ưu cục bộ. Chưa đo FPS, GPU, pin hoặc network trên thiết bị thật; chưa có Lighthouse/performance trace và không deploy. P6 chưa đạt.
+- Nguồn/bằng chứng: `src/renderer-quality.js`, `src/main.js`, `tests/renderer-quality.test.js`, đầu ra `pnpm test`, `pnpm build` và browser local ngày 27/11/2026.
+
+## 27/11/2026 - P5 harden body, P6 pacing và P8 load local
+
+- P6 giới hạn xử lý game khoảng 60 lần/giây trên màn hình refresh rate cao bằng accumulator, reset lịch khi tab chạy lại; giữ cap pixel ratio theo pointer/deviceMemory/saveData đã bổ sung. Test cadence ở 60/90/120/144 Hz và restart đều đạt. Bản build cuối có 33 module, game chunk 545,62 kB (gzip 144,42 kB), cảnh báo >500 kB còn.
+- P5 Worker D1 local đọc JSON theo luồng với giới hạn 256 byte, kiểm tra content type, kiểm tra Content-Length nếu được gửi và từ chối body quá cỡ trước khi gọi D1. Unit/integration check xác nhận stream vượt giới hạn dù thiếu Content-Length bị từ chối, không ghi điểm; origin lạ bị từ chối và replay giữ idempotency. Scheduled D1 local smoke đạt retry trước/sau commit, ngày ICT, account isolation và transaction rollback.
+- P8 load profile local cho phép 2-20 client và 1-50 vòng; lượt 20 x 20 nhận đủ 7.600/7.600 broadcast, client 21 bị từ chối, corrections/disconnect 0, p50/p95/max 19,84/36,72/44,33 ms trên cùng máy. Abuse test tám payload sai không đổi snapshot, không phát move sai và room vẫn nhận move hợp lệ.
+- P2/P4 smoke, `pnpm test` 100/100, WebAuthn unit 22/22, build và browser local đều đạt trong lượt này. Đây là kiểm thử local; không deploy, không dùng danh tính thật, không chứng minh tải Internet, quota Cloudflare, backup/restore, FPS/GPU/pin hoặc hoạt động trên thiết bị thật. P1-P10 không được đánh dấu hoàn tất bằng các kết quả này.
+- Nguồn/bằng chứng: `poc/beads/request-validation.mjs`, `worker-local.mjs`, `check-worker-local.mjs`, `poc/multiplayer/load-profile.mjs`, `load-local.mjs`, `abuse-local.mjs`, `src/renderer-quality.js`, `src/main.js`, các test mới, đầu ra Wrangler local, test/build và browser local ngày 27/11/2026.
+
+## 27/11/2026 - Đính chính kiểm thử P5 và full suite
+
+- Sau khi rà lỗi biên P5, chuyển thao tác tạo schema D1 ra khỏi nhánh bắt lỗi thao tác ghi. Lỗi khởi tạo D1 nay giữ nguyên dạng lỗi hạ tầng và không bị báo nhầm thành HTTP 400 do dữ liệu client. Thêm regression test và chạy lại API D1 local: Origin sai bị chặn, ghi/replay đúng, stream vượt 256 byte bị từ chối và tổng không tăng.
+- Bài regression mới làm full `pnpm test` đạt 101/101; WebAuthn unit đạt 22/22; `pnpm build` vẫn đạt 33 module, game chunk 545,62 kB (gzip 144,42 kB), cảnh báo >500 kB còn. `git diff --check` không báo whitespace error.
+- Đây là bổ sung sau mục P5/P6/P8 trước đó trong cùng ngày; không có deploy hoặc dữ liệu thật.
+- Nguồn/bằng chứng: `poc/beads/worker-local.mjs`, `tests/beads-worker.test.js`, đầu ra P5 D1 local, full suite, WebAuthn unit và build ngày 27/11/2026.
+
+## 27/11/2026 - P2 bỏ cảnh báo Node của smoke runner trên Windows
+
+- Durable Object smoke runner nay gọi script pnpm cục bộ trực tiếp qua Node trên Windows khi có global CLI, tránh `child_process.spawn(shell: true)` ở môi trường hiện tại. Chạy lại smoke đạt: challenge replay bị chặn, session tồn tại qua restart rồi revoke được, trạng thái khóa còn sau restart; không còn cảnh báo `DEP0190`.
+- Đây chỉ là thay đổi cách khởi chạy bài test, không thay Worker hoặc P2 runtime; vẫn là smoke local với tài khoản giả.
+- Nguồn/bằng chứng: `poc/auth/webauthn/tests/durable-object-smoke.mjs`, đầu ra chạy `node poc/auth/webauthn/tests/durable-object-smoke.mjs` ngày 27/11/2026.
+
+## 27/11/2026 - P3 catalog username/audit và P6 renderer heuristic
+
+- P3 catalog giả canonical hóa username trước kiểm tra trùng: chữ thường ASCII, bỏ dấu tiếng Việt, đ thành d; ký tự ngoài chữ, số và gạch nối bị từ chối. Caller gửi role/status không thay đổi role synthetic-player hoặc trạng thái pending. Catalog sinh correlation ID tổng hợp an toàn nếu ID đầu vào thiếu/sai; thêm kiểm tra lock/repeated-lock, company change/no-op và audit không chứa credential. node --test tests/account-catalog.test.js đạt 8/8.
+- P6 renderer giữ antialias cho cấu hình desktop thông thường và tắt MSAA cho pointer cảm ứng, RAM khai báo tối đa 4 GB hoặc chế độ save-data. Đây là heuristic, không phải benchmark GPU. Browser in-app không kết nối được Vite local ở 127.0.0.1:5173 nên không có quan sát hình ảnh sau thay đổi; không thử thiết bị thật.
+- Full pnpm test đạt 107/107; WebAuthn unit đạt 22/22; pnpm build thành công 33 module, chunk game 545,75 kB (gzip 144,47 kB), cảnh báo trên 500 kB vẫn còn. Không deploy; P1-P10 không được đánh dấu hoàn tất bởi các kiểm tra local này.
+- Nguồn/bằng chứng: poc/accounts/account-catalog.mjs, poc/accounts/README.md, tests/account-catalog.test.js, src/renderer-quality.js, src/main.js, tests/renderer-quality.test.js, đầu ra unit/full test và build ngày 27/11/2026.
+## 27/11/2026 - P7 best-effort khử log event lặp
+
+- Collector telemetry sau khi validate event kiểm tra event_id trong cache isolate có giới hạn 1.024 ID và TTL 5 phút. Lần đầu log event allowlist, lần gửi trùng vẫn trả 204 nhưng không ghi log lần hai. Event sai schema không được đánh dấu, nên request hợp lệ tiếp theo cùng ID vẫn xử lý được.
+- Có 7 test Worker route và 3 test cache: disabled/origin/MIME/country/method/body/schema/rate-limit, duplicate event, invalid-then-valid, TTL/capacity/config errors đều đạt. Full pnpm test 112/112; WebAuthn unit 22/22; build đạt; Wrangler dry-run đóng gói Worker 10,02 KiB trước gzip sau khi chuyển Wrangler logs vào thư mục tạm.
+- Cache không bền vững và không chia sẻ giữa isolate; restart, nhiều isolate hoặc eviction có thể cho phép lặp. Không ghi payload/request vào cache. Không bật client/Worker telemetry, không deploy; P7 vẫn chờ owner, quota/retention, threshold approval và trace correlation.
+- Nguồn/bằng chứng: poc/vite-preview/event-id-dedupe.mjs, poc/vite-preview/worker.mjs, tests/event-id-dedupe.test.js, tests/worker-telemetry.test.js, đầu ra test/build/Wrangler dry-run ngày 27/11/2026.
+## 27/11/2026 - P2 kiểm thử storage credential giả qua Durable Object restart
+
+- Mở rộng smoke local-only của SyntheticAuthAccount: sau khi invitation tổng hợp được tạo, test chấp nhận một credential fixture cố định qua method nội bộ chỉ có trong SMOKE_MODE, restart Wrangler với cùng persistence, rồi DO so sánh ID, public key bytes, counter và metadata, chỉ trả boolean. Kết quả persisted true. Method không nhận credential từ client, không trả credential fields qua HTTP và bypass WebAuthn response verification; mục đích duy nhất là kiểm tra serialization/storage qua restart.
+- Smoke xác nhận challenge replay bị từ chối, credential fixture còn qua restart, session replacement/revoke và trạng thái khóa còn qua restart. WebAuthn unit 22/22, full pnpm test 112/112. Lượt đầu bị sandbox chặn loopback; sau khi chạy test local loopback được cấp quyền theo yêu cầu smoke, lượt kiểm tra đạt và temp persistence được dọn.
+- Đây không chứng minh credential do browser authenticator tạo qua restart, không phải Cloudflare remote hoặc thiết bị thật. P2 vẫn chờ authenticator vật lý/iOS, recovery drill, CPU telemetry và review bảo mật; không deploy hay tạo account thật.
+- Nguồn/bằng chứng: poc/auth/webauthn/worker-cloudflare.mjs, poc/auth/webauthn/tests/durable-object-smoke.mjs, poc/auth/README.md, specs/p2-webauthn-device-test.md, đầu ra WebAuthn unit và Durable Object local smoke ngày 27/11/2026.
+
+## 27/11/2026 - P6 tách chunk Three.js khỏi logic game
+
+- Thêm cấu hình Vite để xuất Three.js thành chunk `three-vendor`; logic game thành chunk riêng. Build chuyển app chunk từ 545,75 kB (gzip 144,47 kB) thành 42,84 kB (gzip 17,27 kB), vendor 502,73 kB (gzip 126,86 kB). Tổng gzip hai chunk 144,13 kB, gần như không đổi; lợi ích dự kiến là app có thể dùng cache dependency khi chỉ logic game thay đổi, chưa có phép đo cache hoặc thời gian tải.
+- `pnpm build` đạt nhưng cảnh báo chunk trên 500 kB còn ở vendor. `pnpm test` đạt 112/112; `git diff --check` không báo lỗi whitespace. Không kiểm tra browser/device, không deploy; P6 vẫn mở.
+- Nguồn/bằng chứng: `vite.config.js`, đầu ra build và full test ngày 27/11/2026.
+
+## 27/11/2026 - P4 quản lý vòng đời socket và message stale
+
+- Tách handler pagehide/pageshow.persisted/visibilitychange vào `src/room-lifecycle.js`; client kiểm tra socket hiện hành trước khi xử lý event. Sau pagehide, late message từ socket cũ bị bỏ qua để không ghi đè trạng thái phòng đã dọn hoặc trạng thái kết nối mới.
+- Bốn unit test với event target giả kiểm tra reconnect persisted, tab ẩn và retry, đóng socket CONNECTING, idempotent pagehide và message socket cũ. `pnpm test` đạt 116/116; `pnpm build` đạt 34 module. Cảnh báo chunk trên 500 kB vẫn còn ở `three-vendor` 502,73 kB.
+- Chưa thử BFCache/throttling browser thật, hai thiết bị/mạng riêng hoặc Worker production; không deploy. P4 vẫn mở.
+- Nguồn/bằng chứng: `src/room-lifecycle.js`, `src/multiplayer-dev.js`, `tests/room-lifecycle.test.js`, đầu ra test/build ngày 27/11/2026.
+
+## 27/11/2026 - P8 stress smoke 20 client x 50 vòng
+
+- Wrangler 4.164.0 chạy `TestRoom` với Durable Object binding local và persistence tạm riêng. 20 client giả x 50 vòng phát 1.000 movement và nhận đủ 19.000/19.000 broadcast; client 21 bị từ chối, corrections 0, disconnect ngoài dự kiến 0. Độ trễ cùng máy p50/p95/max 16,59/29,31/36,40 ms.
+- Abuse check nối tiếp đạt 8/8: payload lỗi không đổi snapshot, không broadcast vị trí sai, room vẫn xử lý movement hợp lệ. Đã dừng Wrangler và dọn vùng persistence tạm.
+- Đây là stress smoke localhost khoảng 16 giây, không phải tải Internet/20 người thật, quota Cloudflare, kiểm thử xâm nhập hoặc backup/rollback production. P8 vẫn mở.
+- Nguồn/bằng chứng: `poc/multiplayer/load-local.mjs`, `load-profile.mjs`, `abuse-local.mjs`, `poc/multiplayer/wrangler.local.jsonc`, đầu ra Wrangler và load/abuse check ngày 27/11/2026.
+
+## 27/11/2026 - P5 kiểm thử client bead store và xoay vòng retry batch
+
+- Thêm dependency injection cho storage/fetch của POC client store. Bốn test bao phủ lưu ID trước request, retry timeout cùng ID, chỉ xóa sau xác nhận, giữ lại ID chưa xác nhận, dọn entry sai định dạng và cursor recovery.
+- Rà thấy `recoverPending()` chỉ thử 10 ID đầu mỗi lần, nên ID phía sau có thể bị bỏ đói nếu các ID đầu liên tục thất bại. Thêm cursor xoay vòng local; với 11 ID chờ, lần recovery thứ hai xử lý tiếp các ID tiếp theo thay vì luôn lặp cùng batch. Cursor chỉ điều phối lượt, không thay đổi operation ID hoặc tính idempotent của Worker.
+- Test client store đạt 4/4; full `pnpm test` đạt 118/118; `pnpm build` đạt 34 module. Bundle vẫn cảnh báo `three-vendor` 502,73 kB. Không có thử browser/thiết bị, D1 production, tài khoản thật hoặc deploy.
+- Nguồn/bằng chứng: `src/beads-local.js`, `tests/bead-store.test.js`, `poc/beads/retry-local.mjs`, đầu ra test/build ngày 27/11/2026.

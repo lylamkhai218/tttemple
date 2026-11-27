@@ -17,6 +17,13 @@ Worker `tttemple-vite-test` phục vụ asset build trong `dist/`. `worker.mjs` 
 - Config Wrangler giờ khai báo Logs và Traces cùng sampling/redaction để lần deploy sau giữ cấu hình Observability đã bật qua API.
 - CI workflow run [44500261192](https://github.com/lylamkhai218/tttemple/actions/runs/44500261192) đã qua: 52/52 test và build. Deploy workflow chưa chạy. GitHub Settings read-only hiện không có repository hoặc environment Actions secrets; cần cấu hình `CLOUDFLARE_API_TOKEN` và `CLOUDFLARE_ACCOUNT_ID` trong repo trước khi deploy. Không gửi token qua chat. Không chạy workflow trên nhánh khác vì job được chặn theo nhánh.
 
+## POC nhận lỗi client
+
+- Worker có route `POST /api/telemetry`, tắt mặc định. Client chỉ gửi khi build đặt `VITE_TELEMETRY_ENABLED=true`; Worker chỉ nhận khi biến runtime `TELEMETRY_ENABLED=true`.
+- Collector chỉ nhận event `client_error` đúng schema, cùng origin, `application/json`, tối đa 4 KiB. Nó log payload allowlist sau validate và không log request headers hoặc text tự do. Lỗi từ chối không được log. Worker có cache chống log lặp best-effort theo isolate, TTL 5 phút, tối đa 1.024 event ID; cache mất khi isolate thay thế và không phối hợp giữa isolate. Đây không phải kho event hoặc bảo đảm exactly-once.
+- Có binding `CLIENT_ERROR_LIMITER` với key chung `client-error`, ngưỡng cấu hình thử 60 request/phút cho mỗi Cloudflare location. Giới hạn là xấp xỉ và mọi người dùng trong cùng location chia sẻ ngưỡng; đây là chặn burst log, không phải giới hạn bảo mật nghiêm ngặt. API read-only ngày 25/11 không thấy rate-limit binding ở 3 Worker đang liệt kê (`tttemple`, `tttemple-auth-poc`, `tttemple-vite-test`), nên ID `992511251` không trùng các binding hiện có trong danh sách đó; cần kiểm tra lại trước deploy. Owner chưa duyệt ngưỡng.
+- Ngày 27/11/2026, test route và deduplicator local đạt; full `pnpm test` đạt 112/112, WebAuthn unit đạt 22/22, build đạt và Wrangler deploy dry-run đóng gói Worker thành công. Dry-run không deploy. Hai cờ client/Worker vẫn tắt; trước khi bật cần owner vận hành, xác nhận namespace/threshold, quota-retention review và kiểm tra log thực tế. Hiện chưa có bằng chứng client event được ghép với trace request.
+
 ## Rollback khi cần khôi phục
 
 Rollback tạo deployment mới ngay, gửi 100% traffic của Worker sang version đã chọn và áp dụng trên các route/domain của Worker. Lệnh chỉ được diễn tập sau khi xác nhận đúng Worker và version, vì chạy nhầm sẽ đổi bản người dùng đang truy cập.

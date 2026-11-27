@@ -11,7 +11,6 @@ import { resolveWebAuthnConfig } from './webauthn-config.mjs';
 const RP_NAME = 'TTTemple Synthetic POC';
 const ACCOUNT_ID = 'synthetic-user';
 const ACCOUNT_LABEL = 'Synthetic user';
-const ENROLLMENT_CODE = 'local-demo-only';
 const ADMIN_DEMO_CODE = 'local-demo-only';
 const SUPPORTED_ALGORITHMS = [-7, -257];
 
@@ -71,7 +70,7 @@ async function handleRequest(request, state, config) {
   if (!body) return json({ ok: false, error: 'invalid_request' }, 400);
 
   if (url.pathname === '/api/webauthn/register/options') {
-    if (body.enrollmentCode !== ENROLLMENT_CODE || await state.hasCredential() || await state.isLocked()) {
+    if (!(await state.validateEnrollmentInvite(body.enrollmentToken))) {
       return json({ ok: false, error: 'enrollment_unavailable' }, 403);
     }
     const userID = await state.getOrCreateUserId();
@@ -93,7 +92,7 @@ async function handleRequest(request, state, config) {
   }
 
   if (url.pathname === '/api/webauthn/register/verify') {
-    if (body.enrollmentCode !== ENROLLMENT_CODE || await state.hasCredential() || await state.isLocked()) {
+    if (!(await state.validateEnrollmentInvite(body.enrollmentToken))) {
       return json({ ok: false, error: 'enrollment_unavailable' }, 403);
     }
     if (typeof body.challenge !== 'string' || !(await state.consumeChallenge('registration', body.challenge))) {
@@ -114,14 +113,14 @@ async function handleRequest(request, state, config) {
         return json({ ok: false, error: 'registration_rejected' }, 400);
       }
       const info = verification.registrationInfo;
-      const stored = await state.setCredential({
+      const stored = await state.acceptEnrollmentInvite(body.enrollmentToken, {
         id: info.credential.id,
         publicKey: info.credential.publicKey,
         counter: info.credential.counter,
         transports: body.response?.response?.transports || [],
         deviceType: info.credentialDeviceType,
         backedUp: info.credentialBackedUp,
-      }, { onlyIfAbsent: true });
+      });
       if (!stored) return json({ ok: false, error: 'enrollment_unavailable' }, 409);
       console.log(JSON.stringify({ event: 'synthetic_passkey_registration', outcome: 'verified', device_type: info.credentialDeviceType }));
       return json({ ok: true, verified: true, account: ACCOUNT_ID });

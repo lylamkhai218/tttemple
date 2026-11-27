@@ -1,6 +1,6 @@
 # Workers Observability - hướng dẫn vận hành
 
-Cập nhật: 19/11/2026. Phạm vi hiện tại là hai Worker thử nghiệm `tttemple-vite-test` và `tttemple-auth-poc`. Đây là bản dự thảo; chủ sở hữu và người nhận cảnh báo chưa được chỉ định.
+Cập nhật: 25/11/2026. Phạm vi hiện tại là hai Worker thử nghiệm `tttemple-vite-test` và `tttemple-auth-poc`. Đây là bản dự thảo; chủ sở hữu và người nhận cảnh báo chưa được chỉ định.
 
 ## Cấu hình đã xác minh
 
@@ -15,6 +15,12 @@ Cập nhật: 19/11/2026. Phạm vi hiện tại là hai Worker thử nghiệm `
 - Tài liệu Cloudflare hiện ghi Workers Traces có retention 7 ngày và từ 1/12/2026, traces lưu trữ được tính vào usage ingestion/storage cấp account. Giữ sample 10%; không tăng lên 100% trong phạm vi này.
 
 ## Kiểm tra log khi có sự cố
+
+### Lỗi khởi động game phía trình duyệt
+
+- Khi fallback hiện `Mã` và `Mã hỗ trợ`, ghi lại hai mã cùng thời điểm và thao tác vừa thực hiện. `Mã hỗ trợ` là ID ngẫu nhiên 12 ký tự được tạo bằng Web Crypto trong trình duyệt; nếu Web Crypto không khả dụng, UI hiện `unavailable`.
+- Console ghi JSON `client_error` đã qua kiểm tra schema, gồm mã lỗi tổng hợp và dùng mã hỗ trợ làm `correlation_id`. Client chỉ gửi `POST /api/telemetry` khi build có `VITE_TELEMETRY_ENABLED=true`; Worker chỉ nhận khi `TELEMETRY_ENABLED=true`. Hai cờ hiện chưa bật. Worker giới hạn body 4 KiB, cùng origin, một event `client_error` allowlist và chỉ log event hợp lệ; không log headers hoặc text tùy ý. Binding rate limit hiện cấu hình 60 request/phút/location với key chung, là giới hạn xấp xỉ và có thể chặn cả người dùng hợp lệ trong cùng location khi có burst. API read-only ngày 25/11 không thấy rate-limit binding ở 3 Worker đang liệt kê; ID `992511251` không trùng các binding hiện có trong danh sách đó, cần kiểm tra lại trước deploy. Owner cần duyệt ngưỡng cùng quota và retention. Khi hai cờ bật, có thể tra event theo `reference_id` trong log Worker; chưa có bằng chứng nối event tới trace của request cụ thể.
+- Nếu telemetry chưa bật, event chỉ còn trong console client. Dùng thời điểm, mã lỗi và Worker/version để điều tra thủ công; không yêu cầu gửi ảnh có thông tin riêng tư.
 
 1. Trong Cloudflare Dashboard, mở đúng account, chọn **Workers & Pages**, chọn Worker, rồi **Observability > Events**.
 2. Giới hạn khoảng thời gian và lọc chính xác service (`tttemple-vite-test` hoặc `tttemple-auth-poc`). Không chạy query account-wide để tìm log của một Worker.

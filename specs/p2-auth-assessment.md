@@ -1,10 +1,16 @@
 # P2 - đánh giá phương án xác thực
 
-Ngày đánh giá: 19/11/2026. Dữ liệu sử dụng trong POC phải là dữ liệu tổng hợp. Tài liệu này chưa thay đổi luồng đăng nhập trong game hoặc yêu cầu sản phẩm ở AP.
+Đánh giá kỹ thuật ban đầu ngày 19/11/2026; quyết định sản phẩm cập nhật ngày 27/11/2026. Dữ liệu dùng trong POC vẫn phải là dữ liệu tổng hợp. Passkey được chọn cho luồng tài khoản; chưa nối vào game hoặc triển khai tài khoản thật.
+
+## Quyết định sản phẩm ngày 27/11/2026
+
+- Chủ sản phẩm chọn passkey/WebAuthn thay cho mật khẩu mặc định dùng chung và yêu cầu đổi mật khẩu tạm. Không triển khai mật khẩu mặc định dùng chung.
+- Tài khoản được quản trị viên tạo trước. Mỗi người nhận mã đăng ký passkey riêng, ngẫu nhiên, ngắn hạn, dùng một lần qua kênh riêng đã duyệt. Đăng ký và đăng nhập đều yêu cầu user verification.
+- Việc chọn hướng không đóng P2. P2 vẫn cần xác minh cấp lại và khôi phục passkey, authenticator thật, thiết bị iOS, phép đo Cloudflare có telemetry, review bảo mật và cổng vận hành.
 
 ## Yêu cầu và ràng buộc hiện có
 
-- AP yêu cầu người dùng đăng nhập, đổi mật khẩu tạm lần đầu, một phiên trên mỗi tài khoản; quản trị có thể tạo, khóa và đặt lại tài khoản. Server phải gắn công ty và quyền, không tin tên tự nhập.
+- AP baseline ban đầu yêu cầu đổi mật khẩu tạm lần đầu; quyết định ngày 27/11 thay bước đó bằng đăng ký passkey riêng, giữ một phiên trên mỗi tài khoản. Quản trị có thể tạo, khóa và cấp lại enrollment passkey. Server phải gắn công ty và quyền, không tin tên tự nhập.
 - Tài khoản Cloudflare hiện được xác nhận là Workers Free; theo giới hạn Cloudflare, CPU tối đa là 10 ms cho mỗi HTTP request hoặc Cron Trigger. Tài liệu giới hạn có thể thay đổi theo plan.
 - Người dùng đã yêu cầu bỏ qua thao tác thêm thẻ/billing trong lúc tiếp tục phase. Không nâng cấp plan, kích hoạt Zero Trust hoặc sửa cấu hình xác thực từ xa trong lần đánh giá này.
 - P1 là cổng triển khai và kiểm tra vùng IP. P1 không chặn đánh giá/POC bảo mật P2 trên tài nguyên riêng; P3 vẫn phải chờ P2 và đầu vào tài khoản được duyệt.
@@ -28,18 +34,25 @@ Ngày đánh giá: 19/11/2026. Dữ liệu sử dụng trong POC phải là dữ
 
 ## Đề xuất CTO
 
-Trong giới hạn hiện tại - không thêm billing và giữ Workers Free - không triển khai đăng nhập mật khẩu riêng trên Worker. Hướng đáng thử tiếp là passkey/WebAuthn với tài khoản do quản trị tạo trước; username tiếp tục làm định danh, còn mật khẩu tạm được thay bằng liên kết/mã đăng ký ngắn hạn cấp qua kênh được duyệt. Đây là đề xuất kỹ thuật, chưa phải quyết định thay đổi AP.
+Trong giới hạn hiện tại - không thêm billing và giữ Workers Free - hướng sản phẩm đã chọn là passkey/WebAuthn với tài khoản do quản trị tạo trước. Username là định danh; passkey thay mật khẩu tạm. Mã enrollment riêng phải cấp qua kênh được duyệt. Phép đo trước đây về scrypt vẫn là bằng chứng loại trừ xác thực mật khẩu tự băm trên Workers Free, không phải phép đo passkey.
 
 Cloudflare Access/IdP là hướng thay thế tốt nếu người dùng có email hoặc tài khoản tổ chức phù hợp, nhưng hiện Access chưa bật và yêu cầu danh tính email; không thể coi đây là cài đặt sẵn hoặc tự bật trong POC.
 
 ## Cổng P2 còn lại
 
-1. Chốt một trong hai thay đổi luồng: passkey/WebAuthn hoặc Access/IdP. Nếu giữ nguyên username + mật khẩu tạm, cần quyết định về runtime/plan và chi phí trước khi đo tiếp.
-2. Với hướng được chọn, tiếp tục POC chỉ bằng tài khoản giả: chạy Worker/DO local và kiểm tra tạo/đăng nhập/khóa/thu hồi/thay phiên/challenge dùng lại/giới hạn thử qua lúc DO được tái tạo. Sau đó mới kiểm tra authenticator thật theo user gesture; bổ sung phương án phục hồi và thu hồi passkey.
+1. Hoàn thiện POC bằng tài khoản giả: kiểm tra enrollment riêng từng tài khoản, challenge dùng một lần, sai origin, user verification, đăng nhập, khóa, thu hồi/thay phiên và storage sau khi DO được tái tạo.
+2. Kiểm tra authenticator thật theo user gesture trên desktop và iPhone Safari với hostname HTTPS/RP ID phù hợp; hoàn thiện khôi phục passkey, mất thiết bị và thu hồi enrollment.
 3. Đo CPU, wall, lỗi runtime và quota bằng request HTTP hoặc trigger có telemetry truy xuất được trên Cloudflare; lần thử 19/11 không trả event nên không có số đo. Báo nhiều mẫu và cấu hình. Worker thử nghiệm phải được đưa về idle sau phép đo.
-4. P2 chỉ đạt khi có review bảo mật, bằng chứng thực thi Cloudflare và phương án vận hành/khôi phục. Khi chưa có, không tạo tài khoản thật hoặc nối vào P4/P5.
+4. P2 chỉ đạt khi có review bảo mật, bằng chứng thực thi Cloudflare và quy trình onboarding/khôi phục được vận hành thử. Khi chưa đạt, không tạo tài khoản thật hoặc nối identity vào P4/P5.
 
-Checklist chạy authenticator cùng máy và cổng HTTPS hostname cho iPhone nằm ở `specs/p2-webauthn-device-test.md`. Test thiết bị chưa được thực hiện.
+## Bằng chứng browser local ngày 27/11/2026
+
+- Edge InPrivate mở POC tại `http://localhost:5178`; WebAuthn DevTools dùng authenticator ảo CTAP2/USB với resident key và user verification bật.
+- Luồng local dùng user và invitation tổng hợp: phát hành invitation, chuẩn bị registration, tạo credential, chuẩn bị authentication, đăng nhập, kiểm tra session hợp lệ, revoke và xác nhận session không còn hợp lệ. DevTools hiển thị một credential trên authenticator ảo.
+- Worker Durable Object và Vite chỉ chạy local. Không restart Worker sau khi tạo credential; không thử khóa vật lý, Windows Hello thật, iPhone/iCloud Keychain, Android hoặc Cloudflare remote. Đây là browser simulation, không phải nghiệm thu thiết bị hay production.
+- `pnpm test` hiện đạt 85/85 (gồm ba test catalog P3 dùng fixture giả), `npm test --prefix poc/auth/webauthn` đạt 22/22, Durable Object local smoke đạt qua restart; `pnpm build` thành công với main chunk 544,95 kB và cảnh báo chunk trên 500 kB. Registry npm không phản hồi khi thử lấy Playwright, nên thao tác browser được thực hiện thủ công bằng Edge DevTools, không phải Playwright.
+
+Hướng dẫn chạy lại authenticator ảo trong Edge và cổng HTTPS hostname cho iPhone nằm ở `poc/auth/README.md` và `specs/p2-webauthn-device-test.md`.
 
 ## Nguồn kỹ thuật
 
@@ -47,3 +60,9 @@ Checklist chạy authenticator cùng máy và cổng HTTPS hostname cho iPhone n
 - [Cloudflare Access trong Workers và `ctx.access`](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
 - [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 - [WebAuthn Level 3](https://www.w3.org/TR/webauthn-3/)
+
+## Credential fixture qua Durable Object restart - 27/11/2026
+
+- Local-only Durable Object smoke consume invitation tổng hợp bằng một credential fixture được định nghĩa phía server. Sau khi restart Wrangler cùng persistence tạm, Durable Object xác minh ID, public key bytes, counter và metadata trong storage; API smoke chỉ trả boolean và kết quả là `persisted: true`.
+- Method smoke bypass xác minh WebAuthn response và không nhận hoặc trả credential do client gửi. Đây chỉ là bằng chứng serialization/storage của state giả qua restart, không phải đăng ký passkey hoàn chỉnh hoặc credential do authenticator tạo qua browser.
+- `npm test --prefix poc/auth/webauthn` đạt 22/22; Durable Object smoke đạt qua restart. P2 vẫn cần khóa vật lý/iOS, recovery drill, CPU Cloudflare có telemetry và review bảo mật.

@@ -1,6 +1,7 @@
 // Local-only synthetic experiment. No authentication, production API or real data.
 import { getBeadCount, recordBead } from './bead-store.mjs';
 import { recordWithRetry } from './retry-local.mjs';
+import { readBoundedJson } from './request-validation.mjs';
 
 const ACCOUNT_ID = 'synthetic-local';
 const ALLOWED_ORIGIN = 'http://127.0.0.1:5173';
@@ -20,12 +21,15 @@ async function api(request, env) {
     status: 204,
     headers: { 'Access-Control-Allow-Origin': ALLOWED_ORIGIN, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' },
   });
-  await env.DB.prepare(SCHEMA).run();
-  if (request.method === 'GET') return json(await getBeadCount(env.DB, ACCOUNT_ID, Date.now()));
-  if (request.method !== 'POST' || Number(request.headers.get('Content-Length') || 0) > 256) return json({ error: 'invalid_request' }, 400);
+  if (request.method === 'GET') {
+    await env.DB.prepare(SCHEMA).run();
+    return json(await getBeadCount(env.DB, ACCOUNT_ID, Date.now()));
+  }
+  if (request.method !== 'POST') return json({ error: 'invalid_request' }, 400);
   let data;
-  try { data = await request.json(); } catch { return json({ error: 'invalid_request' }, 400); }
+  try { data = await readBoundedJson(request, 256); } catch { return json({ error: 'invalid_request' }, 400); }
   if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length !== 1 || typeof data.operationId !== 'string') return json({ error: 'invalid_request' }, 400);
+  await env.DB.prepare(SCHEMA).run();
   try {
     const result = await recordBead(env.DB, ACCOUNT_ID, data.operationId, Date.now());
     return json({ ...result });

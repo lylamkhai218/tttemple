@@ -5,7 +5,7 @@ Các ca dưới đây là kế hoạch, không phải kết quả kiểm thử. 
 | Ca / luồng | Điều kiện và thao tác | Kết quả cần xác minh | Nguồn bằng chứng / phase |
 |---|---|---|---|
 | TC01 / UF01 | Tài khoản hợp lệ; lần lượt thử sai, khóa, vượt giới hạn, lỗi dịch vụ | Chỉ tài khoản hợp lệ được xác thực; lỗi không lộ bí mật | login_result, test bảo mật / P3, KR01, KR08 |
-| TC02 / UF02 | Đăng nhập bằng mật khẩu tạm, thử mật khẩu không hợp lệ và lỗi lưu | Phải đổi thành công trước khi vào; từ chối trường hợp lỗi | password_change_result / P3, KR08 |
+| TC02 / UF02 | Đăng ký passkey bằng mã riêng của tài khoản; thử mã hết hạn/đã dùng, sai origin hoặc không có user verification | Chỉ một passkey hợp lệ được gắn vào tài khoản; mã dùng một lần; lỗi không làm lộ credential hoặc token | passkey_enrollment_result / P2-P3, KR08 |
 | TC03 / UF03 | Vào phòng; kết nối 20 người và thêm người thứ 21 | Thấy đúng khu; người thứ 21 bị từ chối rõ ràng | world_joined, room_join_rejected, báo cáo tải / P4, P8, KR01–02 |
 | TC04 / UF04 | Hai thiết bị di chuyển; ngắt mạng và quay lại từ nền | Trạng thái được thông báo, đồng bộ lại khi kết nối phục hồi | connection_state_changed, test hai thiết bị / P4 |
 | TC05 / UF05 | Hai thiết bị thử hương, chuông, mõ; thử xa điểm hoặc quá nhanh | Yêu cầu hợp lệ được đồng bộ; yêu cầu sai bị từ chối | ritual_result, test hai thiết bị / P5, KR04 |
@@ -19,4 +19,4 @@ Các ca dưới đây là kế hoạch, không phải kết quả kiểm thử. 
 
 KR05 cần đo FPS trên iPhone/Android đại diện; KR07 cần biên bản khôi phục và rollback; KR09 cần số liệu quota và chi phí sau bài tải. Các ngưỡng và quyền truy cập log vẫn cần kiểm chứng ở P7–P8. Cột nguồn là bằng chứng dự kiến, không ngụ ý hệ thống telemetry đã hoạt động.
 
-P0 đóng phần chuẩn bị cho P1 khi đã có phạm vi, luồng, tiêu chí và phụ thuộc. Danh sách nhân viên, ánh xạ công ty và kênh cấp mật khẩu là đầu vào bắt buộc trước P3, không phải lý do chặn kiểm tra nền tảng P1.
+P0 đóng phần chuẩn bị cho P1 khi đã có phạm vi, luồng, tiêu chí và phụ thuộc. Danh sách nhân viên, ánh xạ công ty và kênh cấp mã đăng ký passkey riêng là đầu vào bắt buộc trước P3, không phải lý do chặn kiểm tra nền tảng P1.

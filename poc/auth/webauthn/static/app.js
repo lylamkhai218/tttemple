@@ -3,7 +3,9 @@ import { browserSupportsWebAuthn, startAuthentication, startRegistration } from 
 const state = { sessionToken: '', registration: null, authentication: null };
 const status = document.querySelector('#status');
 const accountState = document.querySelector('#account-state');
-const enrollmentCode = document.querySelector('#enrollment-code');
+const adminCode = document.querySelector('#admin-code');
+const enrollmentToken = document.querySelector('#enrollment-token');
+const issueInviteButton = document.querySelector('#issue-invite');
 const prepareRegisterButton = document.querySelector('#prepare-register');
 const registerButton = document.querySelector('#register');
 const prepareLoginButton = document.querySelector('#prepare-login');
@@ -36,11 +38,25 @@ if (!browserSupportsWebAuthn()) {
   prepareLoginButton.disabled = true;
 }
 
+issueInviteButton.addEventListener('click', async () => {
+  try {
+    const result = await api('/__smoke/enrollment/issue', {
+      method: 'POST',
+      body: { adminCode: adminCode.value },
+    });
+    enrollmentToken.value = result.enrollmentToken;
+    show('Mã đăng ký tổng hợp chỉ dùng một lần, hết hạn sau 24 giờ.');
+  } catch (error) {
+    enrollmentToken.value = '';
+    show(`Không phát hành được mã đăng ký: ${error.message}`);
+  }
+});
+
 prepareRegisterButton.addEventListener('click', async () => {
   try {
     const result = await api('/api/webauthn/register/options', {
       method: 'POST',
-      body: { enrollmentCode: enrollmentCode.value },
+      body: { enrollmentToken: enrollmentToken.value },
     });
     state.registration = result;
     registerButton.disabled = false;
@@ -60,9 +76,10 @@ registerButton.addEventListener('click', async () => {
     const response = await startRegistration({ optionsJSON: pending.options });
     await api('/api/webauthn/register/verify', {
       method: 'POST',
-      body: { enrollmentCode: enrollmentCode.value, challenge: pending.challenge, response },
+      body: { enrollmentToken: enrollmentToken.value, challenge: pending.challenge, response },
     });
     state.registration = null;
+    enrollmentToken.value = '';
     show('Passkey tổng hợp đã đăng ký.');
   } catch (error) {
     state.registration = null;
@@ -127,7 +144,7 @@ document.querySelector('#logout').addEventListener('click', async () => {
 
 document.querySelector('#lock-account').addEventListener('click', async () => {
   try {
-    await api('/api/synthetic-admin/lock', { method: 'POST', body: { adminCode: enrollmentCode.value } });
+    await api('/api/synthetic-admin/lock', { method: 'POST', body: { adminCode: adminCode.value } });
     show('Đã khóa tài khoản tổng hợp và thu hồi phiên. Khởi động lại Worker để đặt lại POC.');
   } catch (error) {
     show(`Không khóa được tài khoản thử: ${error.message}`);

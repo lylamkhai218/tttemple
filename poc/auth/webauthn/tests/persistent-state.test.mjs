@@ -7,6 +7,7 @@ function createPersistentStorageFixture() {
   let tail = Promise.resolve();
   const copy = (value) => value == null ? value : structuredClone(value);
   return {
+    inspect() { return Array.from(values.values(), copy); },
     async get(key) { return copy(values.get(key)); },
     async put(key, value) { values.set(key, copy(value)); },
     async delete(key) { return values.delete(key); },
@@ -27,6 +28,24 @@ function createPersistentStorageFixture() {
     },
   };
 }
+
+test('one-time enrollment token persists only as a hash and is atomically consumed with the credential', async () => {
+  const storage = createPersistentStorageFixture();
+  let state = createPocState({ storage });
+  const invite = await state.createEnrollmentInvite();
+  assert.equal(JSON.stringify(storage.inspect()).includes(invite.token), false);
+
+  state = createPocState({ storage });
+  assert.equal(await state.validateEnrollmentInvite(invite.token), true);
+  const credential = { id: 'synthetic-persistent-credential', publicKey: new Uint8Array([4, 5, 6]), counter: 0 };
+  const registrations = await Promise.all([
+    state.acceptEnrollmentInvite(invite.token, credential),
+    state.acceptEnrollmentInvite(invite.token, credential),
+  ]);
+  assert.equal(registrations.filter(Boolean).length, 1);
+  assert.equal(await state.validateEnrollmentInvite(invite.token), false);
+  assert.equal((await state.getCredential()).id, credential.id);
+});
 
 test('transactional storage preserves synthetic auth state across handler recreation', async () => {
   const storage = createPersistentStorageFixture();

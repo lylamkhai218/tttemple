@@ -52,10 +52,10 @@ test('accepts bounded valid JSON', async () => {
   const request = new Request('http://localhost:5178/api/webauthn/register/options', {
     method: 'POST',
     headers: { origin, 'content-type': 'application/json' },
-    body: JSON.stringify({ enrollmentCode: 'local-demo-only' }),
+    body: JSON.stringify({ enrollmentToken: 'a'.repeat(43) }),
   });
 
-  assert.deepEqual(await readBoundedJson(request), { enrollmentCode: 'local-demo-only' });
+  assert.deepEqual(await readBoundedJson(request), { enrollmentToken: 'a'.repeat(43) });
 });
 
 test('rejects a declared body length over the limit before reading it', async () => {

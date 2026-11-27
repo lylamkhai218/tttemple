@@ -34,7 +34,10 @@ try {
   const probe = client();
   await waitFor(() => probe.messages.some(m => m.type === 'welcome'), 'snapshot');
   const snapshot = probe.messages.find(m => m.type === 'welcome');
-  assert.deepEqual(snapshot.players.find(p => p.id === id), { id, x: 0, z: 8 });
+  const unchanged = snapshot.players.find(p => p.id === id);
+  assert.equal(unchanged?.x, 0);
+  assert.equal(unchanged?.z, 8);
+  assert.equal(typeof unchanged?.name, 'string');
   assert.equal(observer.messages.some(m => m.type === 'moved' && m.player.id === id), false);
   attacker.socket.send(JSON.stringify({ type: 'move', x: 0.1, z: 8 }));
   await waitFor(() => observer.messages.some(m => m.type === 'moved' && m.player.id === id && m.player.x === 0.1), 'valid movement after invalid input');

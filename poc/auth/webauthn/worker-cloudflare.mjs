@@ -6,6 +6,14 @@ import { createWebAuthnHandler } from './worker.mjs';
 import { resolveWebAuthnConfig } from './webauthn-config.mjs';
 
 const SMOKE_ADMIN_CODE = 'local-demo-only';
+const SYNTHETIC_SMOKE_CREDENTIAL = Object.freeze({
+  id: 'synthetic-smoke-credential',
+  publicKey: new Uint8Array([7, 11, 23, 31]),
+  counter: 9,
+  transports: ['internal'],
+  deviceType: 'singleDevice',
+  backedUp: false,
+});
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -31,6 +39,21 @@ export class SyntheticAuthAccount extends DurableObject {
   }
 
   issueSessionForSmoke() { return this.state.issueSession(); }
+  issueEnrollmentInviteForSmoke() { return this.state.createEnrollmentInvite(); }
+  acceptSyntheticCredentialForSmoke(token) {
+    return this.state.acceptEnrollmentInvite(token, SYNTHETIC_SMOKE_CREDENTIAL);
+  }
+  async hasPersistedSyntheticCredentialForSmoke() {
+    const credential = await this.state.getCredential();
+    return Boolean(credential
+      && credential.id === SYNTHETIC_SMOKE_CREDENTIAL.id
+      && credential.counter === SYNTHETIC_SMOKE_CREDENTIAL.counter
+      && credential.deviceType === SYNTHETIC_SMOKE_CREDENTIAL.deviceType
+      && credential.backedUp === SYNTHETIC_SMOKE_CREDENTIAL.backedUp
+      && credential.publicKey instanceof Uint8Array
+      && credential.publicKey.length === SYNTHETIC_SMOKE_CREDENTIAL.publicKey.length
+      && credential.publicKey.every((byte, index) => byte === SYNTHETIC_SMOKE_CREDENTIAL.publicKey[index]));
+  }
   validateSessionForSmoke(token) { return this.state.validateSession(token); }
   revokeSessionForSmoke() { return this.state.revokeSession(); }
 }
@@ -39,6 +62,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const config = resolveWebAuthnConfig({ rpId: env.RP_ID, rpOrigin: env.RP_ORIGIN });
+    const smokeAccountId = env.SMOKE_MODE === '1' ? url.searchParams.get('smoke_account') : null;
+    const accountIdForRequest = env.SMOKE_ACCOUNT_ID || smokeAccountId || 'synthetic-user';
     if (url.pathname.startsWith('/__smoke/')) {
       if (env.SMOKE_MODE !== '1' || request.method !== 'POST' || request.headers.get('origin') !== config.rpOrigin) {
         return new Response('Not found', { status: 404 });
@@ -50,8 +75,20 @@ export default {
       if (!body) return json({ ok: false, error: 'invalid_request' }, 400);
       if (!body || body.adminCode !== SMOKE_ADMIN_CODE) return json({ ok: false, error: 'admin_rejected' }, 403);
 
-      const id = env.SYNTHETIC_AUTH.idFromName('synthetic-user');
+      const id = env.SYNTHETIC_AUTH.idFromName(accountIdForRequest);
       const stub = env.SYNTHETIC_AUTH.get(id);
+      if (url.pathname === '/__smoke/enrollment/accept-synthetic-credential') {
+        const accepted = await stub.acceptSyntheticCredentialForSmoke(body.enrollmentToken);
+        return json({ ok: true, accepted });
+      }
+      if (url.pathname === '/__smoke/credential/check-synthetic-persistence') {
+        return json({ ok: true, persisted: await stub.hasPersistedSyntheticCredentialForSmoke() });
+      }
+      if (url.pathname === '/__smoke/enrollment/issue') {
+        const invite = await stub.issueEnrollmentInviteForSmoke();
+        if (!invite) return json({ ok: false, error: 'enrollment_unavailable', accountId: accountIdForRequest }, 409);
+        return json({ ok: true, enrollmentToken: invite.token, expiresAt: invite.expiresAt });
+      }
       if (url.pathname === '/__smoke/session/issue') {
         return json({ ok: true, token: await stub.issueSessionForSmoke() });
       }
@@ -65,7 +102,7 @@ export default {
       return new Response('Not found', { status: 404 });
     }
 
-    const id = env.SYNTHETIC_AUTH.idFromName('synthetic-user');
+    const id = env.SYNTHETIC_AUTH.idFromName(accountIdForRequest);
     return env.SYNTHETIC_AUTH.get(id).fetch(request);
   },
 };

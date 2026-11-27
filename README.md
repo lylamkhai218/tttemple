@@ -1,6 +1,6 @@
 # TTTemple
 
-Nguyên mẫu một người chơi của game đi chùa nội bộ. Đây là bước đầu để kiểm tra bố cục, điều khiển, cảm giác tương tác và hiệu năng trên điện thoại; chưa có tài khoản, multiplayer, backend hay cơ sở dữ liệu.
+Nguyên mẫu game đi chùa nội bộ, hiện có pilot multiplayer online ẩn danh tại [tttemple-multiplayer-online.khaill22t89.workers.dev](https://tttemple-multiplayer-online.khaill22t89.workers.dev) với một phòng chung tối đa 20 người. Chưa có đăng nhập, phân quyền hoặc kiểm duyệt chat; P1/P2 vẫn là cổng trước khi dùng như sản phẩm nội bộ. Xem `poc/multiplayer/README.md` để biết cách chạy và các giới hạn.
 
 Bản thử: https://tttemple-vite-test.khaill22t89.workers.dev/ — chỉ cho kết nối được Cloudflare nhận diện có IP tại Việt Nam. Lọc theo IP không thay thế đăng nhập và có thể nhận diện sai khi dùng VPN hoặc mạng di động. Số hạt chỉ lưu cục bộ trên từng trình duyệt.
 

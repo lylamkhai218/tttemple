@@ -14,6 +14,11 @@ test('accepts a minimal login result and rejects sensitive or unknown fields', (
 test('validates common identifiers, timestamps, versions and event types', () => {
   for (const change of [{event_name:'unknown'}, {schema_version:2}, {session_id:''}, {session_id:undefined}, {occurred_at_utc:'2026-02-30T00:00:00.000Z'}, {environment:'production-debug'}, {result:'ok'}]) assert.equal(validateEvent({...base(),...change}), false);
 });
+test('passkey enrollment telemetry accepts only a bounded reason code', () => {
+  const event = {...base(),event_name:'passkey_enrollment_result',result:'failure',properties:{reason:'forbidden'}};
+  assert.equal(validateEvent(event), true);
+  assert.equal(validateEvent({...event,properties:{reason:'employee_name'}}), false);
+});
 test('checks typed event properties and valid business dates', () => {
   const bead = {...base(),event_name:'bead_recorded',result:'success',properties:{operation_id:'op-1',business_day:'2026-11-17'}};
   assert.equal(validateEvent(bead), true);
@@ -24,4 +29,6 @@ test('checks typed event properties and valid business dates', () => {
 });
 test('contains the event catalog required by the AP', () => {
   assert.equal(Object.keys(EVENT_FIELDS).length, 15);
+  assert.ok(Object.hasOwn(EVENT_FIELDS, 'passkey_enrollment_result'));
+  assert.equal(Object.hasOwn(EVENT_FIELDS, 'password_change_result'), false);
 });

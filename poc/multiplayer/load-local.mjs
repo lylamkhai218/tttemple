@@ -1,9 +1,11 @@
 // Bounded synthetic P8 smoke test. Hard-coded localhost; never target a deployment.
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { readLocalLoadProfile } from './load-profile.mjs';
 
 const URL = 'ws://127.0.0.1:8798/room';
-const CLIENTS = 20, ROUNDS = 5, INTERVAL_MS = 250, TIMEOUT_MS = 5000;
+const { clients: CLIENTS, rounds: ROUNDS } = readLocalLoadProfile(process.env);
+const INTERVAL_MS = 250, TIMEOUT_MS = 5000;
 const sockets = [], clients = [], sent = new Map(), samples = [], seen = new Set();
 let corrections = 0, unexpectedCloses = 0, done = false;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -16,12 +18,16 @@ async function waitFor(predicate, label) {
 }
 async function connect() {
   const socket = new WebSocket(URL);
-  const client = { socket, id: null };
+  const client = { socket, id: null, x: null, z: null };
   sockets.push(socket);
   socket.addEventListener('close', () => { if (!done) unexpectedCloses++; });
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
-    if (message.type === 'welcome') client.id = message.id;
+    if (message.type === 'welcome') {
+      client.id = message.id;
+      client.x = message.self.x;
+      client.z = message.self.z;
+    }
     if (message.type === 'correction') corrections++;
     if (message.type !== 'moved') return;
     const info = sent.get(message.player.id);
@@ -57,10 +63,12 @@ try {
   // The rejected connection is expected to close.
   await delay(INTERVAL_MS);
   for (let round = 0; round < ROUNDS; round++) {
-    const x = round % 2 ? 0 : 0.15;
     for (const client of clients) {
+      const x = client.x + (round % 2 ? -0.1 : 0.1);
+      const z = client.z;
       sent.set(client.id, { round, x, time: performance.now() });
-      client.socket.send(JSON.stringify({ type: 'move', x, z: 8 }));
+      client.socket.send(JSON.stringify({ type: 'move', x, z }));
+      client.x = x;
     }
     await waitFor(() => seen.size === (round + 1) * CLIENTS * (CLIENTS - 1), `round ${round + 1} deliveries`);
     if (round + 1 < ROUNDS) await delay(INTERVAL_MS);

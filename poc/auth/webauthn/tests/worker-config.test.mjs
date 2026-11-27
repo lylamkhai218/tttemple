@@ -13,7 +13,7 @@ test('uses the configured HTTPS origin for the API origin gate', async () => {
   const request = (origin) => new Request('https://passkey-poc.example.test:5178/api/webauthn/register/options', {
     method: 'POST',
     headers: { origin, 'content-type': 'application/json' },
-    body: JSON.stringify({ enrollmentCode: 'invalid-demo-code' }),
+    body: JSON.stringify({ enrollmentToken: 'invalid-demo-token' }),
   });
 
   const accepted = await handler(request(config.rpOrigin));

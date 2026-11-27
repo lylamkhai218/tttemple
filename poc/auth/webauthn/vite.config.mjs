@@ -27,6 +27,10 @@ export default defineConfig({
     port: 5178,
     strictPort: true,
     proxy: {
+      '/__smoke': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: false,
+      },
       '/api': {
         target: 'http://127.0.0.1:8787',
         changeOrigin: false,

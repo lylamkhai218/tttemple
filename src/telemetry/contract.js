@@ -3,7 +3,7 @@
 export const EVENT_FIELDS = Object.freeze({
   app_opened: ['device_type'],
   login_result: ['reason'],
-  password_change_result: ['reason'],
+  passkey_enrollment_result: ['reason'],
   world_joined: ['occupancy'],
   room_join_rejected: ['reason'],
   connection_state_changed: ['state', 'duration_ms'],
@@ -29,7 +29,7 @@ const ENUM_FIELDS = Object.freeze({
   state: ['connected', 'disconnected', 'reconnecting'],
   ritual: ['incense', 'bell', 'fish', 'beads'],
   error_code: ['CLIENT_ERROR', 'WEBGL_ERROR', 'LOAD_ERROR', 'NETWORK_ERROR', 'UNKNOWN_ERROR'],
-  action: ['create_user', 'lock_user', 'unlock_user', 'change_company', 'reset_password', 'view_error_summary'],
+  action: ['create_user', 'lock_user', 'unlock_user', 'change_company', 'issue_passkey_enrollment', 'reset_passkey', 'view_error_summary'],
 });
 const IDENTIFIER_FIELDS = new Set(['operation_id', 'reference_id', 'target_id']);
 const NUMBER_FIELDS = new Set(['occupancy', 'duration_ms', 'fps', 'load_ms']);

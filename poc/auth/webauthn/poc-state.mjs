@@ -1,4 +1,5 @@
 const CHALLENGE_TTL_MS = 2 * 60 * 1000;
+const ENROLLMENT_INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const SESSION_TTL_MS = 15 * 60 * 1000;
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_FAILURE_LIMIT = 5;
@@ -40,6 +41,7 @@ function emptyState() {
   return {
     version: 1,
     challenges: [],
+    enrollmentInvite: null,
     credential: null,
     userId: null,
     activeSession: null,
@@ -89,6 +91,40 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
   }
 
   return {
+    async createEnrollmentInvite() {
+      const token = toBase64Url(cryptoApi.getRandomValues(new Uint8Array(32)));
+      const tokenHash = await digestToken(cryptoApi, token);
+      const expiresAt = now() + ENROLLMENT_INVITE_TTL_MS;
+      const created = await update((state) => {
+        if (state.locked || state.credential) return false;
+        state.enrollmentInvite = { tokenHash, expiresAt };
+        return true;
+      });
+      return created ? { token, expiresAt } : null;
+    },
+    async validateEnrollmentInvite(token) {
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(token)) return false;
+      const tokenHash = await digestToken(cryptoApi, token);
+      const state = await read();
+      const invite = state.enrollmentInvite;
+      return Boolean(!state.locked && !state.credential && invite
+        && invite.expiresAt > now() && equalBytes(invite.tokenHash, tokenHash));
+    },
+    async acceptEnrollmentInvite(token, credential) {
+      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/u.test(token)) return false;
+      const tokenHash = await digestToken(cryptoApi, token);
+      return update((state) => {
+        const invite = state.enrollmentInvite;
+        if (state.locked || state.credential || !invite || invite.expiresAt <= now()
+          || !equalBytes(invite.tokenHash, tokenHash)) return false;
+        state.credential = copy(credential);
+        state.enrollmentInvite = null;
+        return true;
+      });
+    },
+    async revokeEnrollmentInvite() {
+      return update((state) => { state.enrollmentInvite = null; });
+    },
     async issueChallenge(kind, challenge) {
       if (!['registration', 'authentication'].includes(kind) || typeof challenge !== 'string' || challenge.length < 32) {
         throw new TypeError('Invalid synthetic challenge');
@@ -112,8 +148,9 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
     },
     async hasCredential() { return Boolean((await read()).credential); },
     async getCredential() { return copy((await read()).credential); },
-    async setCredential(value, { onlyIfAbsent = false } = {}) {
+    async setCredential(value, { onlyIfAbsent = false, onlyIfUnlocked = false } = {}) {
       return update((state) => {
+        if (onlyIfUnlocked && state.locked) return false;
         if (onlyIfAbsent && state.credential) return false;
         state.credential = copy(value);
         return true;
@@ -201,6 +238,7 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
 
 export const POC_LIMITS = Object.freeze({
   challengeTtlMs: CHALLENGE_TTL_MS,
+  enrollmentInviteTtlMs: ENROLLMENT_INVITE_TTL_MS,
   sessionTtlMs: SESSION_TTL_MS,
   authenticationWindowMs: AUTH_WINDOW_MS,
   authenticationFailureLimit: AUTH_FAILURE_LIMIT,

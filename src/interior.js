@@ -25,7 +25,10 @@ export function createInterior(scene, buddhaImage) {
   box(wood,0,.58,-14.45,4.8,1.05,1.8);box(woodLight,0,1.14,-14.45,5.05,.16,1.95);
   for(const x of [-1.6,0,1.6]){box(gold,x,.58,-13.535,1.32,.72,.025);box(wood,x,.58,-13.505,1.18,.58,.025)}
   box(wood,0,2.85,-15.55,3.4,3.55,.12);box(gold,0,2.85,-15.47,3.16,3.31,.04);
-  new THREE.TextureLoader().load(buddhaImage,texture=>{texture.colorSpace=THREE.SRGBColorSpace;const picture=new THREE.Mesh(new THREE.PlaneGeometry(2.32,3.08),new THREE.MeshBasicMaterial({map:texture}));picture.position.set(0,2.85,-15.43);root.add(picture)});
+  const pictureMaterial=new THREE.MeshBasicMaterial({color:'#d8c5a0'});
+  const picture=new THREE.Mesh(new THREE.PlaneGeometry(2.32,3.08),pictureMaterial);picture.position.set(0,2.85,-15.43);root.add(picture);
+  let portraitLoadStarted=false;
+  function loadBuddhaPortrait(){if(portraitLoadStarted)return;portraitLoadStarted=true;new THREE.TextureLoader().load(buddhaImage,texture=>{texture.colorSpace=THREE.SRGBColorSpace;pictureMaterial.map=texture;pictureMaterial.color.set('#ffffff');pictureMaterial.needsUpdate=true})}
   for(const x of [-1.22,1.22])box(gold,x,2.85,-15.37,.08,3.12,.055);
   for(const y of [1.31,4.39])box(gold,0,y,-15.37,2.48,.08,.055);
   // Incense bowl, candles and lotus vases sit on the altar instead of the aisle.
@@ -43,5 +46,5 @@ export function createInterior(scene, buddhaImage) {
   }
   // Warm light is local to the sanctuary and adds depth without shadow maps.
   const lamp=new THREE.PointLight('#ffcf84',9,13,2);lamp.position.set(0,3.8,-12.5);root.add(lamp);
-  return root;
+  return {loadBuddhaPortrait};
 }

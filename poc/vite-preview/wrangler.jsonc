@@ -10,6 +10,13 @@
     "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
     "traces": { "enabled": true, "head_sampling_rate": 0.1, "persist": true }
   },
+  "ratelimits": [
+    {
+      "name": "CLIENT_ERROR_LIMITER",
+      "namespace_id": "992511251",
+      "simple": { "limit": 60, "period": 60 }
+    }
+  ],
   "workers_dev": true,
   "preview_urls": false
 }

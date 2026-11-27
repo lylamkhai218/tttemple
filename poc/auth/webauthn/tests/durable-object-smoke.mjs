@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,8 +13,21 @@ const configPath = 'poc/auth/webauthn/wrangler.local.jsonc';
 const origin = 'http://localhost:5178';
 const port = 8788;
 const baseUrl = `http://127.0.0.1:${port}`;
+const smokeAccountId = `smoke-${randomUUID()}`;
 const persistPath = await mkdtemp(join(tmpdir(), 'tttemple-auth-do-smoke-'));
+const wranglerLogPath = join(persistPath, 'wrangler-logs');
+await mkdir(wranglerLogPath, { recursive: true });
 const tempRoot = resolve(tmpdir());
+
+function pnpmCommand(args) {
+  const globalPnpmScript = process.env.APPDATA
+    ? join(process.env.APPDATA, 'npm', 'node_modules', 'pnpm', 'bin', 'pnpm.mjs')
+    : null;
+  if (process.platform === 'win32' && globalPnpmScript && existsSync(globalPnpmScript)) {
+    return { command: process.execPath, args: [globalPnpmScript, ...args], shell: false };
+  }
+  return { command: 'pnpm', args, shell: process.platform === 'win32' };
+}
 
 function startWorker() {
   const args = [
@@ -20,18 +35,32 @@ function startWorker() {
     '--ip', '127.0.0.1', '--port', String(port), '--local',
     '--persist-to', persistPath, '--log-level', 'error',
     '--show-interactive-dev-session=false',
+    '--inspector-port', '0',
   ];
-  const worker = spawn('pnpm', args, {
+  const command = pnpmCommand(args);
+  const worker = spawn(command.command, command.args, {
     cwd: repoRoot,
-    env: process.env,
-    stdio: 'ignore',
-    shell: process.platform === 'win32',
+    env: { ...process.env, WRANGLER_LOG_PATH: wranglerLogPath },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: command.shell,
   });
+  worker.diagnostics = [];
+  worker.stdout.on('data', (chunk) => worker.diagnostics.push(String(chunk)));
+  worker.stderr.on('data', (chunk) => worker.diagnostics.push(String(chunk)));
   worker.once('error', (error) => { worker.spawnError = error; });
   return worker;
 }
 
 async function stopWorker(worker) {
+  if (process.platform === 'win32' && worker.pid) {
+    try {
+      execFileSync('taskkill', ['/PID', String(worker.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    } catch {
+      // The shell may already have exited; still wait for its exit event below.
+    }
+  } else if (worker.exitCode === null && worker.signalCode === null) {
+    worker.kill('SIGTERM');
+  }
   if (worker.exitCode !== null || worker.signalCode !== null) return;
   await new Promise((resolve) => {
     const timer = setTimeout(() => worker.kill('SIGKILL'), 5000);
@@ -41,7 +70,6 @@ async function stopWorker(worker) {
     };
     worker.once('exit', done);
     worker.once('error', done);
-    worker.kill('SIGTERM');
   });
 }
 
@@ -50,14 +78,27 @@ async function removePersistentState() {
   if (dirname(target) !== tempRoot || !basename(target).startsWith('tttemple-auth-do-smoke-')) {
     throw new Error('Refusing to remove an unexpected Durable Object test directory');
   }
-  await rm(target, { recursive: true, force: true });
+  let lastError;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    try {
+      await rm(target, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!['EBUSY', 'EPERM'].includes(error?.code)) throw error;
+      await delay(150);
+    }
+  }
+  throw lastError;
 }
 
 async function waitForWorker(worker) {
   let lastError;
   for (let attempt = 0; attempt < 100; attempt += 1) {
     if (worker.spawnError) throw worker.spawnError;
-    if (worker.exitCode !== null) throw new Error(`Wrangler exited before ready (${worker.exitCode})`);
+    if (worker.exitCode !== null) {
+      throw new Error(`Wrangler exited before ready (${worker.exitCode}):\n${worker.diagnostics.join('')}`);
+    }
     try {
       const response = await fetch(`${baseUrl}/api/state`);
       if (response.ok) return;
@@ -71,7 +112,8 @@ async function waitForWorker(worker) {
 }
 
 async function post(path, body) {
-  return fetch(`${baseUrl}${path}`, {
+  const accountPath = `${path}${path.includes('?') ? '&' : '?'}smoke_account=${encodeURIComponent(smokeAccountId)}`;
+  return fetch(`${baseUrl}${accountPath}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin },
     body: JSON.stringify(body),
@@ -80,14 +122,17 @@ async function post(path, body) {
 
 async function smoke(path, body = {}) {
   const response = await post(path, { adminCode: 'local-demo-only', ...body });
-  assert.equal(response.status, 200);
-  return response.json();
+  const result = await response.json();
+  assert.equal(response.status, 200, `${path} returned ${response.status}: ${JSON.stringify(result)}`);
+  return result;
 }
 
 let worker = startWorker();
 try {
   await waitForWorker(worker);
-  const optionsResponse = await post('/api/webauthn/register/options', { enrollmentCode: 'local-demo-only' });
+  const invite = await smoke('/__smoke/enrollment/issue');
+  assert.match(invite.enrollmentToken, /^[A-Za-z0-9_-]{43}$/u);
+  const optionsResponse = await post('/api/webauthn/register/options', { enrollmentToken: invite.enrollmentToken });
   assert.equal(optionsResponse.status, 200);
   const options = await optionsResponse.json();
 
@@ -102,7 +147,7 @@ try {
     response: { clientDataJSON: '', attestationObject: '' },
   };
   const verifyBody = {
-    enrollmentCode: 'local-demo-only',
+    enrollmentToken: invite.enrollmentToken,
     challenge: options.challenge,
     response: invalidCredential,
   };
@@ -113,6 +158,16 @@ try {
   const replay = await post('/api/webauthn/register/verify', verifyBody);
   assert.equal(replay.status, 400);
   assert.equal((await replay.json()).error, 'challenge_invalid_or_used');
+
+  const syntheticCredential = await smoke('/__smoke/enrollment/accept-synthetic-credential', {
+    enrollmentToken: invite.enrollmentToken,
+  });
+  assert.equal(syntheticCredential.accepted, true);
+
+  await stopWorker(worker);
+  worker = startWorker();
+  await waitForWorker(worker);
+  assert.equal((await smoke('/__smoke/credential/check-synthetic-persistence')).persisted, true);
 
   const firstSession = await smoke('/__smoke/session/issue');
   const secondSession = await smoke('/__smoke/session/issue');
@@ -137,7 +192,7 @@ try {
   await waitForWorker(worker);
   const lockedState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
   assert.equal(lockedState.locked, true);
-  console.log('Durable Object local smoke passed: challenge replay rejected, one session persisted and was revoked, and lock persisted after restart.');
+  console.log('Durable Object local smoke passed: challenge replay rejected, a synthetic credential persisted after restart, one session persisted and was revoked, and lock persisted after restart.');
 } finally {
   await stopWorker(worker);
   await removePersistentState();

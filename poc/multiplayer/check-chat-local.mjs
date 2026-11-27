@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 const sockets = [];
+const roomUrl = process.env.ROOM_URL || 'ws://127.0.0.1:8796/room';
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(condition, description) {
   const deadline = Date.now() + 5000;
   while (!condition()) { if (Date.now() > deadline) throw new Error(`Timeout: ${description}`); await delay(10); }
 }
 function connect() {
-  const socket = new WebSocket('ws://127.0.0.1:8796/room');
+  const socket = new WebSocket(roomUrl);
   const messages = [];
   sockets.push(socket);
   socket.addEventListener('message', event => messages.push(JSON.parse(event.data)));
