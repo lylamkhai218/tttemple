@@ -169,3 +169,11 @@ Trạng thái được kiểm chứng tại thời điểm viết, không phải
 - Bằng chứng ngày 27/11: `pnpm test` 134/134; `pnpm build` 37 module, `three-vendor` 502,73 kB còn cảnh báo; Wrangler TestRoom local smoke: cửa mở và broadcast, đi qua cửa, room join/profile/movement/reconnect/capacity 20, chat có sender name, và nghi lễ incense từ A broadcast tới B đều đạt. `git diff --check` sạch.
 - Chưa chạy browser sau sửa và chưa deploy. Cloudflare account đang kết nối trước đó không liệt kê Worker multiplayer, Wrangler token hết hạn; chưa xác minh được account đích/migration. Link public còn phục vụ bản cũ. P4 vẫn mở.
 - Nguồn/bằng chứng: `src/room-interactions.js`, `src/main.js`, `poc/multiplayer/game-room.mjs`, `src/chat-presentation.js`, `src/multiplayer-dev.js`, `src/temple-roof.js`, các test và smoke script dưới `tests/`/`poc/multiplayer/`; tài liệu Cloudflare [Use WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) và [Build a WebSocket server](https://developers.cloudflare.com/durable-objects/examples/websocket-server/).
+
+## Cập nhật P4/P6 ngày 28/11/2026
+
+- P6 giới hạn tối đa 90 sprite khói hương đang hoạt động; helper tính số sprite cũ cần loại trước khi thêm đợt mới. Hoạt ảnh mõ/chuông góc nhìn thứ nhất giữ 900 ms với cung vung lớn hơn; reduced motion vẫn dùng hiệu ứng tĩnh.
+- `pnpm test` đạt 139/139; `pnpm build` đạt 39 module; cảnh báo `three-vendor` 502,73 kB vẫn còn; `git diff --check` sạch.
+- Smoke Worker online local: assets và health 200, route không biết 404, request thường tới room 426, same-origin WebSocket 101, cross-origin/thiếu Origin 403. Bốn smoke TestRoom local từ kho Durable Object mới đạt: roster/movement/reconnect/capacity 20, cửa, chat sender name/rate limit, và nghi lễ incense broadcast với actor server-side.
+- Kiểm tra GET public ngày 28/11: `/api/health` 200; HTML dùng `assets/index-Bsgbi8jU.js`, trong khi local build dùng `assets/index-Dv0DiXsT.js`, nên public chưa nhận mã checkout mới. Cloudflare API chỉ liệt kê 1 account truy cập được và 0 Worker scripts; không deploy.
+- Chưa xác minh hình ảnh bằng browser sau sửa, trên hai thiết bị/mạng riêng hoặc trên Worker production. P4 và P6 còn mở.

@@ -1,6 +1,6 @@
 # TTTemple — bàn giao tiếp tục phát triển
 
-Ngày cập nhật: 27/11/2026. Đã có pilot multiplayer công khai ẩn danh; P1/P2 vẫn là cổng chưa đạt cho tài khoản và sử dụng như sản phẩm nội bộ.
+Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh; P1/P2 vẫn là cổng chưa đạt cho tài khoản và sử dụng như sản phẩm nội bộ.
 
 ## Multiplayer online công khai
 
@@ -13,6 +13,12 @@ Ngày cập nhật: 27/11/2026. Đã có pilot multiplayer công khai ẩn danh;
 - Kiểm tra checkout ngày 27/11: `pnpm test` đạt 85/85; `npm test --prefix poc/auth/webauthn` đạt 22/22; `node poc/multiplayer/check-local.mjs` đạt profile, spawn, movement, reconnect và capacity 20; Wrangler dry-run cho alias `ttt` và Worker online đều đạt. `pnpm build` đạt, chunk chính 544,95 kB còn cảnh báo >500 kB. Không deploy.
 - Ngày 27/11/2026, deploy Wrangler thành công, version `60e1c91d-14ad-41fa-a279-077a45836097`. Hai tab browser độc lập cùng báo 2/20; đã giữ nút đi lên và xác nhận avatar của người thứ nhất chuyển động ở tab thứ hai; chat cũng tới tab thứ hai. Local suite đạt 67/67, build và Wrangler dry-run đạt.
 - Đây là pilot mở, không có đăng nhập, phân quyền hoặc kiểm duyệt; chat công khai, không lưu server; giới hạn phòng là 20. Browser dùng hai tab trên cùng máy, chưa phải thử trên hai thiết bị/mạng riêng hoặc tải 20 người. Không coi là nghiệm thu an toàn, tải hay production.
+
+## Cập nhật P4/P6 ngày 28/11/2026
+
+- P6: khói hương client được giới hạn tối đa 90 sprite đang sống; khi vượt mức, loại sprite cũ trước khi thêm đợt mới. Hoạt ảnh góc nhìn thứ nhất cho mõ/chuông kéo dài 900 ms và có cung vung rõ hơn; khói tĩnh vẫn hiện khi bật reduced motion.
+- Bằng chứng local: `pnpm test` đạt 139/139; `pnpm build` đạt 39 module. `three-vendor` còn 502,73 kB và cảnh báo chunk >500 kB. `git diff --check` sạch. Smoke Worker online local xác nhận assets/health, luật Origin same-origin 101/cross-origin và thiếu Origin 403. TestRoom local với kho Durable Object mới đạt room 20 người, tên, di chuyển, cửa, chat và broadcast nghi lễ.
+- P4 chưa nghiệm thu: chưa xem browser sau các sửa hiện tại. GET link công khai ngày 28/11 trả health 200 nhưng HTML đang trỏ `assets/index-Bsgbi8jU.js`, khác chunk local vừa build `assets/index-Dv0DiXsT.js`; public vẫn chưa có bundle này. Cloudflare account truy cập được liệt kê 0 Worker scripts; không deploy vào account không xác định.
 
 ## Chạy và kiểm tra
 

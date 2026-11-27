@@ -7,6 +7,8 @@ import buddhaImage from './assets/buddha-reference.webp';
 import { createGarden } from './garden.js';
 import { createInterior } from './interior.js';
 import { createTempleRoof } from './temple-roof.js';
+import { createIncenseSmokeProfile, getSmokeEvictionCount } from './incense-effect.js';
+import { FIRST_PERSON_STRIKE_MS, getFirstPersonMalletPose, getStrikeSwing } from './ritual-animation.js';
 import { groundHeight, insideSanctuary, resolveMovement } from './world.js';
 import { joystickVector } from './joystick.js';
 import { movementVector } from './movement.js';
@@ -150,7 +152,7 @@ const garden=createGarden(scene);
 const avatar=new THREE.Group();avatar.rotation.order='YXZ';const body=new THREE.Mesh(new THREE.CapsuleGeometry(.3,.65,4,8),mat('#a65c45'));body.position.y=.8;avatar.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,8),mat('#e2b896'));head.position.y=1.5;avatar.add(head);const robe=new THREE.Mesh(new THREE.ConeGeometry(.4,.85,12),mat('#a65c45'));robe.position.y=.65;avatar.add(robe);const scarf=new THREE.Mesh(new THREE.TorusGeometry(.21,.045,8,16,Math.PI),mat('#d7c6a1'));scarf.position.set(0,1.31,.02);scarf.rotation.x=Math.PI/2;avatar.add(scarf);avatar.position.set(0,0,8);scene.add(avatar);camera.position.set(0,8.1,19);camera.lookAt(0,1.1,8);
 const nameCanvas=document.createElement('canvas');nameCanvas.width=512;nameCanvas.height=128;const nameTexture=new THREE.CanvasTexture(nameCanvas);nameTexture.colorSpace=THREE.SRGBColorSpace;const nameTag=new THREE.Sprite(new THREE.SpriteMaterial({map:nameTexture,transparent:true,depthTest:false}));nameTag.scale.set(2.4,.6,1);nameTag.position.y=2.08;nameTag.visible=false;avatar.add(nameTag);function drawName(name){const ctx=nameCanvas.getContext('2d');ctx.clearRect(0,0,512,128);ctx.fillStyle='rgba(31,52,41,.85)';ctx.beginPath();ctx.roundRect(25,18,462,86,25);ctx.fill();ctx.font='bold 44px sans-serif';ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(name,256,61,420);nameTexture.needsUpdate=true;nameTag.visible=Boolean(name.trim())&&name.trim()!=='Người chơi'}drawName('Người chơi');
 const mallet=new THREE.Group();const handle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.65,8),mat('#70472e'));handle.position.y=.32;mallet.add(handle);const malletHead=new THREE.Mesh(new THREE.SphereGeometry(.105,12,8),mat('#b69c72'));malletHead.position.y=.66;mallet.add(malletHead);mallet.position.set(.38,.9,.12);mallet.rotation.z=-.8;mallet.visible=false;avatar.add(mallet);
-const firstPersonMallet=mallet.clone();firstPersonMallet.position.set(.42,-.34,-.82);firstPersonMallet.rotation.set(0,0,-.8);firstPersonMallet.scale.setScalar(.78);firstPersonMallet.visible=false;camera.add(firstPersonMallet);
+const firstPersonMallet=mallet.clone();firstPersonMallet.position.set(.45,-.45,-.74);firstPersonMallet.rotation.set(0,0,-.48);firstPersonMallet.scale.setScalar(1);firstPersonMallet.visible=false;camera.add(firstPersonMallet);
 const firstPersonIncense=new THREE.Group();const firstPersonIncenseStick=new THREE.Mesh(new THREE.CylinderGeometry(.018,.024,.62,6),new THREE.MeshStandardMaterial({color:'#86463c',roughness:1}));firstPersonIncenseStick.position.y=.28;const firstPersonIncenseTip=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:'#ff9a43'}));firstPersonIncenseTip.position.y=.6;firstPersonIncense.add(firstPersonIncenseStick,firstPersonIncenseTip);firstPersonIncense.position.set(-.3,-.44,-.78);firstPersonIncense.rotation.z=-.22;firstPersonIncense.scale.setScalar(.78);firstPersonIncense.visible=false;camera.add(firstPersonIncense);
 for(const overlay of [firstPersonMallet,firstPersonIncense])overlay.traverse(node=>{if(!node.isMesh)return;node.renderOrder=999;node.frustumCulled=false;node.material=node.material.clone();node.material.depthTest=false;node.material.depthWrite=false});
 const hood=new THREE.Mesh(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI/2),mat('#a2a29b'));hood.position.y=1.53;hood.visible=false;avatar.add(hood);const veil=new THREE.Mesh(new THREE.BoxGeometry(.35,.45,.12),mat('#a2a29b'));veil.position.set(0,1.27,-.18);veil.visible=false;avatar.add(veil);
@@ -189,8 +191,38 @@ async function playDoor(){if(!soundEnabled)return;try{const C=window.AudioContex
 let soundEnabled=true;const soundButton=document.querySelector('.sound');soundButton.addEventListener('click',()=>{soundEnabled=!soundEnabled;soundButton.setAttribute('aria-pressed',String(soundEnabled));soundButton.setAttribute('aria-label',soundEnabled?'Tắt âm thanh':'Bật âm thanh');soundButton.title=`Âm thanh: ${soundEnabled?'bật':'tắt'}`;soundButton.classList.toggle('muted',!soundEnabled);if(!soundEnabled){mokugyoAudio.pause();if(audioContext)audioContext.suspend().catch(()=>{})}});
 async function playRitualSound(kind){if(!soundEnabled)return;try{if(kind==='fish'){mokugyoAudio.currentTime=0;await mokugyoAudio.play();return}const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)throw Error('audio unsupported');audioContext ||= new AudioContextClass();if(audioContext.state==='suspended')await audioContext.resume();const now=audioContext.currentTime;if(now-lastBellAt<.3)return;lastBellAt=now;if(!bellOutput){bellOutput=audioContext.createDynamicsCompressor();bellOutput.threshold.value=-8;bellOutput.knee.value=4;bellOutput.ratio.value=16;bellOutput.attack.value=.003;bellOutput.release.value=.25;bellOutput.connect(audioContext.destination)}const tones=[[164,.22,8],[247,.12,7],[328,.08,6],[493,.04,4],[680,.025,2]];for(const [frequency,volume,duration] of tones){const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();oscillator.type='sine';oscillator.frequency.setValueAtTime(frequency,now);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(volume,now+.03);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);oscillator.connect(gain);const echo=audioContext.createDelay(1),echoGain=audioContext.createGain(),master=audioContext.createGain();master.gain.value=2.4;echo.delayTime.value=.28;echoGain.gain.value=.24;gain.connect(master);gain.connect(echo);echo.connect(echoGain);echoGain.connect(master);master.connect(bellOutput);oscillator.start(now);oscillator.stop(now+duration)}}catch{show('Không phát được âm thanh. Hãy kiểm tra âm lượng thiết bị.')}}
 function show(msg){notice.textContent=msg;notice.classList.add('visible');clearTimeout(timer);timer=setTimeout(()=>notice.classList.remove('visible'),2600)}
-const smokeCanvas=document.createElement('canvas');smokeCanvas.width=64;smokeCanvas.height=64;const smokeCtx=smokeCanvas.getContext('2d');const gradient=smokeCtx.createRadialGradient(32,32,0,32,32,32);gradient.addColorStop(0,'rgba(235,235,225,.45)');gradient.addColorStop(1,'rgba(235,235,225,0)');smokeCtx.fillStyle=gradient;smokeCtx.fillRect(0,0,64,64);const smokeTexture=new THREE.CanvasTexture(smokeCanvas),smoke=[];
-function lightIncense(s, synchronized = false){const x=synchronized?s.x:s.x+Math.random()*.5-.25,z=synchronized?s.z:s.z+Math.random()*.5-.25;const stick=cyl(.035,.035,1,'#86463c',x,1.94,z,6);const ember=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),new THREE.MeshBasicMaterial({color:'#e37b36'}));ember.position.set(x,2.46,z);scene.add(ember);const group=[];if(!reducedMotion.matches)for(let i=0;i<7;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTexture,transparent:true,opacity:.4,depthWrite:false}));sprite.userData={x,z,phase:i/7};scene.add(sprite);group.push(sprite);smoke.push(sprite)}setTimeout(()=>{scene.remove(stick,ember);stick.geometry.dispose();stick.material.dispose();ember.geometry.dispose();ember.material.dispose();for(const sprite of group){scene.remove(sprite);sprite.material.dispose();const index=smoke.indexOf(sprite);if(index>=0)smoke.splice(index,1)}},30000)}
+const smokeCanvas=document.createElement('canvas');smokeCanvas.width=64;smokeCanvas.height=64;const smokeCtx=smokeCanvas.getContext('2d');const gradient=smokeCtx.createRadialGradient(32,32,0,32,32,32);gradient.addColorStop(0,'rgba(245,245,238,.72)');gradient.addColorStop(1,'rgba(245,245,238,0)');smokeCtx.fillStyle=gradient;smokeCtx.fillRect(0,0,64,64);const smokeTexture=new THREE.CanvasTexture(smokeCanvas),smoke=[];
+function removeSmokeSprite(sprite) { const index=smoke.indexOf(sprite);if(index<0)return;smoke.splice(index,1);scene.remove(sprite);sprite.material.dispose() }
+function lightIncense(s, synchronized = false) {
+  const x = synchronized ? s.x : s.x + Math.random() * .5 - .25;
+  const z = synchronized ? s.z : s.z + Math.random() * .5 - .25;
+  const stick = cyl(.035, .035, 1, '#86463c', x, 1.94, z, 6);
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(.08, 10, 8), new THREE.MeshBasicMaterial({ color: '#ff8a3d' }));
+  ember.position.set(x, 2.46, z);
+  scene.add(ember);
+
+  const particles = createIncenseSmokeProfile(reducedMotion.matches);
+  const evictions = getSmokeEvictionCount(smoke.length, particles.length);
+  for (let index = 0; index < evictions; index++) removeSmokeSprite(smoke[0]);
+  const group = particles.map(particle => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTexture, transparent: true, opacity: particle.opacity, depthWrite: false }));
+    sprite.userData = { x, z, phase: particle.phase, animate: particle.animate };
+    sprite.position.set(x, 2.48 + particle.phase * 1.8, z);
+    sprite.scale.setScalar(particle.scale);
+    scene.add(sprite);
+    smoke.push(sprite);
+    return sprite;
+  });
+
+  setTimeout(() => {
+    scene.remove(stick, ember);
+    stick.geometry.dispose();
+    stick.material.dispose();
+    ember.geometry.dispose();
+    ember.material.dispose();
+    for (const sprite of group) removeSmokeSprite(sprite);
+  }, 30000);
+}
 const localRoomMode = import.meta.env.DEV && location.hostname === '127.0.0.1' && new URLSearchParams(location.search).get('phong-thu') === '1';
 const publicRoomMode = import.meta.env.PROD;
 function applyDoorState(open, announce = true) {
@@ -214,7 +246,7 @@ function playAcceptedRitual(kind, ownAction) {
   stationImpacts.set(kind,now);
   if(kind==='incense')lightIncense(station,true);
   else playRitualSound(kind);
-  if(ownAction){if(kind==='incense')incenseGestureUntil=now+1200;else strikingUntil=now+420;show(kind==='incense'?'Đã thắp hương':kind==='bell'?'Chuông ngân':'Mõ ngân')}
+  if(ownAction){if(kind==='incense')incenseGestureUntil=now+1200;else strikingUntil=now+FIRST_PERSON_STRIKE_MS;show(kind==='incense'?'Đã thắp hương':kind==='bell'?'Chuông ngân':'Mõ ngân')}
   else show(kind==='incense'?'Có thí chủ thắp hương':kind==='bell'?'Chuông vừa ngân':'Mõ vừa vang');
 }
 function showRitualError(reason) { show(reason==='too_far'?'Đến gần điểm hành lễ hơn':reason==='rate_limited'?'Đợi một chút rồi thử lại':publicRoomMode?'Phòng chùa chung chưa nhận được nghi lễ':'Phòng thử chưa nhận được nghi lễ'); }
@@ -226,7 +258,7 @@ button.addEventListener('click',()=>{
     const result=routeRoomAction({room:localRoom,mode:roomInteractionMode,action:'ritual',value:active.id});
     if(result.handled){if(!result.accepted)show(publicRoomMode?'Phòng chùa chung chưa kết nối.':'Phòng thử chưa kết nối.');return}
     if(active.id==='incense'){lightIncense(active);show('Đã thắp hương')}
-    else{strikingUntil=performance.now()+350;playRitualSound(active.id);show(active.id==='bell'?'Chuông ngân':'Mõ ngân')}
+    else{strikingUntil=performance.now()+FIRST_PERSON_STRIKE_MS;playRitualSound(active.id);show(active.id==='bell'?'Chuông ngân':'Mõ ngân')}
     return;
   }
   if(active.id==='door'){
@@ -292,15 +324,15 @@ function tick() {
   active = found.active;
   mallet.visible = active?.id === 'bell' || active?.id === 'fish';
   mallet.rotation.z = performance.now() < strikingUntil ? -1.65 : -.8;
-  const strikeActive = frameNow < strikingUntil;
-  const strikeProgress = strikeActive ? THREE.MathUtils.clamp(1 - (strikingUntil - frameNow) / 420, 0, 1) : 0;
-  const strikeSwing = strikeActive && !reducedMotion.matches ? Math.sin(strikeProgress * Math.PI) : 0;
+  const strikeSwing = getStrikeSwing(frameNow, strikingUntil, reducedMotion.matches);
+  const firstPersonMalletPose = getFirstPersonMalletPose(strikeSwing);
   const atStrikeStation = active?.id === 'bell' || active?.id === 'fish';
   mallet.visible = atStrikeStation && !firstPerson;
   mallet.rotation.z = -.8 - strikeSwing * 1.05;
   firstPersonMallet.visible = atStrikeStation && firstPerson;
-  firstPersonMallet.rotation.z = -.8 + strikeSwing * 1.05;
-  firstPersonMallet.position.y = -.34 - strikeSwing * .1;
+  firstPersonMallet.rotation.z = firstPersonMalletPose.rotationZ;
+  firstPersonMallet.position.x = firstPersonMalletPose.x;
+  firstPersonMallet.position.y = firstPersonMalletPose.y;
   const showingIncense = firstPerson && frameNow < incenseGestureUntil;
   firstPersonIncense.visible = showingIncense;
   if (showingIncense && !reducedMotion.matches) {
@@ -337,11 +369,12 @@ function tick() {
     }
     for(const batch of leafBatches)batch.instanceMatrix.needsUpdate=true;
     for (const sprite of smoke) {
+      if (!sprite.userData.animate) continue;
       sprite.userData.phase = (sprite.userData.phase + dt * .16) % 1;
       const p = sprite.userData.phase;
       sprite.position.set(sprite.userData.x + Math.sin(p * 7 + sceneElapsed) * .12 * p, 2.48 + p * 1.8, sprite.userData.z);
-      sprite.scale.setScalar(.15 + p * .55);
-      sprite.material.opacity = .35 * (1 - p);
+      sprite.scale.setScalar(.3 + p * .8);
+      sprite.material.opacity = .62 * (1 - p);
     }
   }
   renderer.render(scene, camera);
