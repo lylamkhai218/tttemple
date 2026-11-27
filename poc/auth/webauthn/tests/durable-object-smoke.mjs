@@ -248,7 +248,7 @@ try {
   await stopWorker(worker);
   worker = startWorker();
   await waitForWorker(worker);
-  const lockedState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
+  const lockedState = await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json());
   assert.equal(lockedState.locked, true);
   console.log('Durable Object local smoke passed: challenge replay rejected; two synthetic passkeys were replaced through recovery; the old session was revoked; the recovery credential persisted after restart and was offered for login; session revoke and lock persisted after restart.');
 } finally {
