@@ -727,3 +727,9 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 
 - Release-gate agent review riêng sau khi có bằng chứng smoke/dry-run và xác nhận không đổi quyết định: chưa thể chứng minh namespace đích bằng account hiện tại; workflow không deploy multiplayer; cần credential đúng, kiểm tra version/DO migration và rollback trước khi phát hành, rồi smoke trực tiếp trên public Worker.
 - Nguồn/bằng chứng: báo cáo follow-up của release-gate agent ngày 27/11/2026; account/script inventory và workflow được kiểm tra read-only. Đây là review AI, không phải phê duyệt của người vận hành Cloudflare.
+
+## 27/11/2026 - chuẩn bị alias multiplayer `tttemple`
+
+- Theo yêu cầu link `tttemple.khaill22t89.workers.dev`, cập nhật tên Worker alias trong `poc/multiplayer/wrangler.alias.jsonc` từ `ttt` thành `tttemple`; service binding vẫn trỏ đến Worker online gốc. README và handoff ghi alias mong muốn, chưa xác nhận live.
+- Wrangler dry-run cấu hình alias đạt, upload 0,22 KiB. Kiểm tra read-only Cloudflare cho thấy account đang kết nối có subdomain `polished-tree-fe51` và không có Worker scripts; `wrangler whoami` báo token hết hạn, không thể refresh do auth server không truy cập được.
+- Quyết định: không deploy alias vào account sai. URL chơi tiếp tục là `https://tttemple-multiplayer-online.khaill22t89.workers.dev/`; alias mong muốn chưa hoạt động. Cần tái kết nối account/token đúng, xác minh Worker online rồi deploy và kiểm tra link từ Internet.

@@ -4,7 +4,7 @@
 
 - Người chơi có bảng tên trên avatar; đổi tên được broadcast qua phòng. Tên là nội dung khách tự khai, chưa phải tài khoản hoặc danh tính đáng tin cậy.
 - Durable Object dùng danh sách spawn tách nhau cho tối đa 20 người; Worker local `TestRoom` kế thừa cùng `GameRoom` để kiểm tra đúng luồng tên/spawn.
-- `wrangler.alias.jsonc` chuẩn bị Worker `ttt` chuyển tiếp toàn bộ request qua service binding tới `tttemple-multiplayer-online`. URL dự kiến là `https://ttt.khaill22t89.workers.dev`, nhưng alias chưa được deploy hoặc xác nhận còn khả dụng. Tới khi deploy thành công, chỉ dùng URL dài hiện tại bên dưới.
+- `wrangler.alias.jsonc` chuẩn bị Worker `tttemple` chuyển tiếp toàn bộ request qua service binding tới `tttemple-multiplayer-online`. URL dự kiến là `https://tttemple.khaill22t89.workers.dev`, nhưng alias chưa được deploy hoặc xác nhận còn khả dụng. Tới khi deploy thành công, chỉ dùng URL dài hiện tại bên dưới.
 - Xác minh cấu hình bằng `pnpm exec wrangler deploy --config poc/multiplayer/wrangler.alias.jsonc --dry-run`; deploy alias bằng cùng lệnh nhưng bỏ `--dry-run` khi môi trường có quyền Cloudflare. Alias không thay đổi Durable Object hoặc Worker gốc.
 - Ngày 27/11/2026, local browser đã kiểm tra hai tab, tên riêng/broadcast, gõ chuông góc nhìn thứ nhất và thắp hương góc nhìn thứ nhất. Đây là thử nghiệm local, chưa phải bản deploy công khai.
 
