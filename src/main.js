@@ -14,6 +14,7 @@ import { beginBeadSwipe, moveBeadSwipe, finishBeadSwipe } from './bead-swipe.js'
 import { createIntro } from './intro.js';
 import { findStations } from './stations.js';
 import { createCameraController } from './camera-controller.js';
+import { routeRoomAction } from './room-interactions.js';
 import { getTimeOfDay } from './time-of-day.js';
 import { chooseRendererPixelRatio, createFrameLimiter, shouldUseRendererAntialias } from './renderer-quality.js';
 import { attachWebGLContextLifecycle } from './renderer-lifecycle.js';
@@ -216,8 +217,25 @@ function playAcceptedRitual(kind, ownAction) {
   if(ownAction){if(kind==='incense')incenseGestureUntil=now+1200;else strikingUntil=now+420;show(kind==='incense'?'Đã thắp hương':kind==='bell'?'Chuông ngân':'Mõ ngân')}
   else show(kind==='incense'?'Có thí chủ thắp hương':kind==='bell'?'Chuông vừa ngân':'Mõ vừa vang');
 }
-function showRitualError(reason) { show(reason==='too_far'?'Đến gần điểm hành lễ hơn':reason==='rate_limited'?'Đợi một chút rồi thử lại':'Phòng thử chưa nhận được nghi lễ'); }
-button.addEventListener('click',()=>{if(!active)return;if(active.id==='beads'){clearMovement();if(localRoomMode)void refreshLocalBeadCount();beadsDialog.showModal()}else if(localRoomMode&&['incense','bell','fish'].includes(active.id)){if(!localRoom?.requestRitual(active.id))show('Phòng thử chưa kết nối.');return}else if(active.id==='incense'){lightIncense(active);show('Đã thắp hương')}else if(active.id==='door'){if(localRoomMode){if(!localRoom?.requestDoor(!doorOpen))show('Phòng thử chưa kết nối.');return}if(doorOpen&&Math.abs(avatar.position.z+3.9)<.55&&Math.abs(avatar.position.x)<1.5){show('Đứng tránh cửa trước khi đóng');return}applyDoorState(!doorOpen)}else{strikingUntil=performance.now()+350;playRitualSound(active.id);show(active.id==='bell'?'Chuông ngân':'Mõ ngân')}});
+function showRitualError(reason) { show(reason==='too_far'?'Đến gần điểm hành lễ hơn':reason==='rate_limited'?'Đợi một chút rồi thử lại':publicRoomMode?'Phòng chùa chung chưa nhận được nghi lễ':'Phòng thử chưa nhận được nghi lễ'); }
+const roomInteractionMode = publicRoomMode ? 'public' : localRoomMode ? 'local' : 'standalone';
+button.addEventListener('click',()=>{
+  if(!active)return;
+  if(active.id==='beads'){clearMovement();if(localRoomMode)void refreshLocalBeadCount();beadsDialog.showModal();return}
+  if(['incense','bell','fish'].includes(active.id)){
+    const result=routeRoomAction({room:localRoom,mode:roomInteractionMode,action:'ritual',value:active.id});
+    if(result.handled){if(!result.accepted)show(publicRoomMode?'Phòng chùa chung chưa kết nối.':'Phòng thử chưa kết nối.');return}
+    if(active.id==='incense'){lightIncense(active);show('Đã thắp hương')}
+    else{strikingUntil=performance.now()+350;playRitualSound(active.id);show(active.id==='bell'?'Chuông ngân':'Mõ ngân')}
+    return;
+  }
+  if(active.id==='door'){
+    const result=routeRoomAction({room:localRoom,mode:roomInteractionMode,action:'door',value:!doorOpen});
+    if(result.handled){if(!result.accepted)show(publicRoomMode?'Phòng chùa chung chưa kết nối.':'Phòng thử chưa kết nối.');return}
+    if(doorOpen&&Math.abs(avatar.position.z+3.9)<.55&&Math.abs(avatar.position.x)<1.5){show('Đứng tránh cửa trước khi đóng');return}
+    applyDoorState(!doorOpen);
+  }
+});
 let localRoom,localBeadStore;
 const frameLimiter = createFrameLimiter(60);
 const clock = new THREE.Clock();

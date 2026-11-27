@@ -21,3 +21,14 @@ test('door requests require proximity and cannot close on a player', () => {
   assert.equal(validateDoorRequest(near, false, [near, { x: 1.55, z: -3.9 }]), 'occupied');
   assert.equal(validateDoorRequest(near, false, [near]), null);
 });
+
+test('authoritative open door provides a walkable route onto the raised sanctuary floor', () => {
+  let player = { x: 0, z: -2.8 };
+  assert.equal(validateDoorRequest(player, true, []), null);
+  for (let index = 1; index <= 30; index += 1) {
+    const next = { x: 0, z: -2.8 - index * 0.12 };
+    assert.equal(validateMove(player, next, 100, true), null, `movement step ${index} should pass`);
+    player = next;
+  }
+  assert.ok(player.z < -4.05);
+});

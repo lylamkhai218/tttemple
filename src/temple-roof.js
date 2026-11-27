@@ -65,6 +65,8 @@ function roofHeightAt(x) {
 
 export function createTempleRoof() {
   const roof = new THREE.Group();
+  // Bring the eaves down to the sanctuary wall tops instead of leaving an exposed gap.
+  roof.position.y = -0.48;
   roof.add(createRoofSurface());
 
   const timber = new THREE.MeshStandardMaterial({ color: '#5d3429', roughness: 0.9 });
@@ -81,6 +83,7 @@ export function createTempleRoof() {
     }
 
     const eave = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 13.4), timber);
+    eave.name = 'temple-roof-eave';
     eave.position.set(side * 7.35, 5.38, -9.8);
     roof.add(eave);
   }

@@ -109,7 +109,7 @@ export class GameRoom extends DurableObject {
       if (result.error) { socket.send(JSON.stringify({ type: 'chat_error', reason: result.error })); return; }
       player.lastChatAt = now;
       socket.serializeAttachment(player);
-      this.broadcast({ type: 'chat', sender: player.id, text: result.text });
+      this.broadcast({ type: 'chat', sender: player.id, senderName: player.name, text: result.text });
       return;
     }
     if (data.type === 'ritual') {

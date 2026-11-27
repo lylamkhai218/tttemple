@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { groundHeight } from './world.js';
 import { defaultPlayerName, normalizePlayerName } from '../poc/multiplayer/name-rules.mjs';
 import { guardCurrentRoomSocketMessage, installRoomLifecycle } from './room-lifecycle.js';
+import { resolveChatSenderName } from './chat-presentation.js';
 
 // Shared room client for the localhost experiment and the anonymous public room.
 export function startLocalRoom(scene, getPosition, clearMovement = () => {}, onDoor = () => {}, onDoorError = () => {}, onRitual = () => {}, onRitualError = () => {}, options = {}) {
@@ -45,7 +46,7 @@ export function startLocalRoom(scene, getPosition, clearMovement = () => {}, onD
   function addChat(message) {
     if (typeof message.text !== 'string' || typeof message.sender !== 'string') return;
     const line = document.createElement('p');
-    const sender = message.sender === myId ? `${myName || 'Thí chủ'} (mình)` : (names.get(message.sender) || defaultPlayerName(message.sender));
+    const sender = resolveChatSenderName(message, { myId, myName, names });
     line.textContent = `${sender}: ${message.text}`;
     if (message.sender === myId && chatInput.value.trim() === message.text) chatInput.value = '';
     chatMessages.append(line);

@@ -739,3 +739,16 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Đính chính trạng thái push trong các mục P4/alias phía trên: tại thời điểm ghi các mục đó chưa push; sau đó các commit local đã được đẩy lên nhánh `progress/2026-11-18` của GitHub, hiện tại không có deploy Worker.
 - GitHub Actions run [45978739193](https://github.com/lylamkhai218/tttemple/actions/runs/45978739193) chạy test, build và Wrangler dry-run thành công nhưng Durable Object smoke thất bại vì kiểm tra lock state không truyền `smoke_account`, nên đọc tài khoản mặc định thay vì fixture vừa khóa. Sửa assertion để query đúng fixture; Durable Object smoke local sau sửa đạt.
 - Commit `cba6f7c` đã push lên nhánh `progress/2026-11-18`; run [45979224721](https://github.com/lylamkhai218/tttemple/actions/runs/45979224721) hoàn tất success. Nguồn/bằng chứng: `poc/auth/webauthn/tests/durable-object-smoke.mjs`, output smoke local và GitHub Actions ngày 27/11/2026.
+
+## 27/11/2026 - P4 sửa đồng bộ cửa, nghi lễ và tên chat
+
+- Build public trước đó bật room nhưng nút cửa/nghi lễ vẫn đi vào nhánh local-only; server không cập nhật trạng thái cửa hoặc phát hiệu ứng cho người khác. `routeRoomAction` gửi các thao tác qua room trong chế độ public/local, còn standalone dùng hiệu ứng local. Bổ sung kiểm tra đường đi qua ngưỡng khi cửa server mở.
+- Durable Object chat gửi kèm `senderName` lấy từ `player.name`; client ưu tiên tên server và dùng cache/fallback cho message cũ. Name tag hiển thị profile từ server. Đây là tên hiển thị do người chơi chọn, không xác thực danh tính nhân viên.
+- Hạ root mái 0,48 đơn vị để mép mái trùng đỉnh tường local y=4,9.
+- Nguồn/bằng chứng ngày 27/11/2026: `pnpm test` đạt 134/134; `pnpm build` đạt 37 module, còn cảnh báo `three-vendor` 502,73 kB; bốn Wrangler TestRoom local two-client smoke cho room/movement/reconnect/capacity, cửa mở/broadcast/đi qua, sender name trong chat và broadcast nghi lễ tới người thứ hai đều đạt; `git diff --check` sạch. Đã đối chiếu hướng dẫn Cloudflare Durable Objects WebSockets ở https://developers.cloudflare.com/durable-objects/best-practices/websockets/ và https://developers.cloudflare.com/durable-objects/examples/websocket-server/.
+- Trạng thái: chưa chạy browser sau sửa, chưa deploy. Account Cloudflare trước đó đang kết nối không có Worker multiplayer và token hết hạn; public vẫn là bản cũ. Cần đúng credential/account, sau đó deploy và xác minh từ link public; P4 chưa đóng.
+## 27/11/2026 - đính chính trạng thái kết nối Cloudflare sau khi kiểm tra lại
+
+- Lượt `mcp__cloudflare__whoami` hiện xác nhận connector có phiên xác thực và `GET /accounts` trả một account truy cập được; `GET /accounts/{account_id}/workers/scripts` của account đó trả danh sách rỗng. Lệnh local `pnpm exec wrangler whoami` lại báo Wrangler CLI chưa xác thực.
+- Đính chính trạng thái triển khai ở mục P4 cùng ngày: connector đã kết nối, nhưng account hiện có không chứa Worker `tttemple-multiplayer-online`; credential Wrangler local chưa dùng được. Không deploy vào account không đúng. Link public vẫn chưa có các sửa lỗi mới.
+- Nguồn/bằng chứng: đầu ra Cloudflare MCP `whoami` và Worker script inventory, cùng `wrangler whoami` ngày 27/11/2026.
