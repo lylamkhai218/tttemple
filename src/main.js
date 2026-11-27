@@ -7,7 +7,7 @@ import buddhaImage from './assets/buddha-reference.webp';
 import { createGarden } from './garden.js';
 import { createInterior } from './interior.js';
 import { createTempleRoof } from './temple-roof.js';
-import { createIncenseSmokeProfile, getSmokeEvictionCount } from './incense-effect.js';
+import { createIncenseSmokeProfile, getSmokeEvictionCount, getSmokeParticleLimit } from './incense-effect.js';
 import { FIRST_PERSON_STRIKE_MS, getFirstPersonMalletPose, getStrikeSwing } from './ritual-animation.js';
 import { groundHeight, insideSanctuary, resolveMovement } from './world.js';
 import { joystickVector } from './joystick.js';
@@ -202,7 +202,7 @@ function lightIncense(s, synchronized = false) {
   scene.add(ember);
 
   const particles = createIncenseSmokeProfile(reducedMotion.matches);
-  const evictions = getSmokeEvictionCount(smoke.length, particles.length);
+  const evictions = getSmokeEvictionCount(smoke.length, particles.length, getSmokeParticleLimit(rendererProfile));
   for (let index = 0; index < evictions; index++) removeSmokeSprite(smoke[0]);
   const group = particles.map(particle => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTexture, transparent: true, opacity: particle.opacity, depthWrite: false }));

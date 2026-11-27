@@ -16,8 +16,8 @@ Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh;
 
 ## Cập nhật P4/P6 ngày 28/11/2026
 
-- P6: khói hương client được giới hạn tối đa 90 sprite đang sống; khi vượt mức, loại sprite cũ trước khi thêm đợt mới. Hoạt ảnh góc nhìn thứ nhất cho mõ/chuông kéo dài 900 ms và có cung vung rõ hơn; khói tĩnh vẫn hiện khi bật reduced motion.
-- Bằng chứng local: `pnpm test` đạt 139/139; `pnpm build` đạt 39 module. `three-vendor` còn 502,73 kB và cảnh báo chunk >500 kB. `git diff --check` sạch. Smoke Worker online local xác nhận assets/health, luật Origin same-origin 101/cross-origin và thiếu Origin 403. TestRoom local với kho Durable Object mới đạt room 20 người, tên, di chuyển, cửa, chat và broadcast nghi lễ.
+- P6: khói hương client có budget tối đa theo thiết bị: 90 sprite desktop thường, 54 touch, 36 khi tiết kiệm dữ liệu hoặc RAM tối đa 4 GB; vượt budget thì loại sprite cũ nhất. Đây là heuristic, chưa có số đo FPS trên thiết bị. Hoạt ảnh mõ/chuông góc nhìn thứ nhất kéo dài 900 ms và có cung vung rõ hơn; khói tĩnh vẫn hiện khi bật reduced motion.
+- Bằng chứng local: `pnpm test` đạt 140/140; `pnpm build` đạt 39 module. `three-vendor` còn 502,73 kB và cảnh báo chunk >500 kB. `git diff --check` sạch. Smoke Worker online local xác nhận assets/health, luật Origin same-origin 101/cross-origin và thiếu Origin 403. TestRoom local với kho Durable Object mới đạt room 20 người, tên, di chuyển, cửa, chat và broadcast nghi lễ.
 - P4 chưa nghiệm thu: chưa xem browser sau các sửa hiện tại. GET link công khai ngày 28/11 trả health 200 nhưng HTML đang trỏ `assets/index-Bsgbi8jU.js`, khác chunk local vừa build `assets/index-Dv0DiXsT.js`; public vẫn chưa có bundle này. Cloudflare account truy cập được liệt kê 0 Worker scripts; không deploy vào account không xác định.
 
 ## Chạy và kiểm tra

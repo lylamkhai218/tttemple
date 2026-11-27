@@ -1,5 +1,11 @@
 export const MAX_INCENSE_SMOKE_PARTICLES = 90;
 
+export function getSmokeParticleLimit({ isCoarsePointer = false, deviceMemoryGb, saveData = false } = {}) {
+  const lowMemory = Number.isFinite(deviceMemoryGb) && deviceMemoryGb > 0 && deviceMemoryGb <= 4;
+  if (saveData || lowMemory) return 36;
+  return isCoarsePointer ? 54 : MAX_INCENSE_SMOKE_PARTICLES;
+}
+
 export function createIncenseSmokeProfile(reducedMotion) {
   const count = reducedMotion ? 5 : 9;
   return Array.from({ length: count }, (_, index) => {
