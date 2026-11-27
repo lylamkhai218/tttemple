@@ -733,3 +733,9 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Theo yêu cầu link `tttemple.khaill22t89.workers.dev`, cập nhật tên Worker alias trong `poc/multiplayer/wrangler.alias.jsonc` từ `ttt` thành `tttemple`; service binding vẫn trỏ đến Worker online gốc. README và handoff ghi alias mong muốn, chưa xác nhận live.
 - Wrangler dry-run cấu hình alias đạt, upload 0,22 KiB. Kiểm tra read-only Cloudflare cho thấy account đang kết nối có subdomain `polished-tree-fe51` và không có Worker scripts; `wrangler whoami` báo token hết hạn, không thể refresh do auth server không truy cập được.
 - Quyết định: không deploy alias vào account sai. URL chơi tiếp tục là `https://tttemple-multiplayer-online.khaill22t89.workers.dev/`; alias mong muốn chưa hoạt động. Cần tái kết nối account/token đúng, xác minh Worker online rồi deploy và kiểm tra link từ Internet.
+
+## 27/11/2026 - cập nhật nhánh GitHub và sửa CI smoke P2
+
+- Đính chính trạng thái push trong các mục P4/alias phía trên: tại thời điểm ghi các mục đó chưa push; sau đó các commit local đã được đẩy lên nhánh `progress/2026-11-18` của GitHub, hiện tại không có deploy Worker.
+- GitHub Actions run [45978739193](https://github.com/lylamkhai218/tttemple/actions/runs/45978739193) chạy test, build và Wrangler dry-run thành công nhưng Durable Object smoke thất bại vì kiểm tra lock state không truyền `smoke_account`, nên đọc tài khoản mặc định thay vì fixture vừa khóa. Sửa assertion để query đúng fixture; Durable Object smoke local sau sửa đạt.
+- Commit `cba6f7c` đã push lên nhánh `progress/2026-11-18`; run [45979224721](https://github.com/lylamkhai218/tttemple/actions/runs/45979224721) hoàn tất success. Nguồn/bằng chứng: `poc/auth/webauthn/tests/durable-object-smoke.mjs`, output smoke local và GitHub Actions ngày 27/11/2026.
