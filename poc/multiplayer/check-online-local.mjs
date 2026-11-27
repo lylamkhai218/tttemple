@@ -18,21 +18,24 @@ const plainRoomRequest = await fetch(`${base}/api/room`);
 assert.equal(plainRoomRequest.status, 426);
 
 const url = new URL(base);
-const response = await new Promise((resolve, reject) => {
+async function websocketResponse(origin) {
+  return new Promise((resolve, reject) => {
   const socket = net.connect(Number(url.port || 80), url.hostname);
   let data = '';
-  const timer = setTimeout(() => { socket.destroy(); reject(new Error('Origin check timed out')); }, 5000);
-  socket.once('connect', () => socket.write([
+  const timer = setTimeout(() => { socket.destroy(); reject(new Error('WebSocket origin check timed out')); }, 5000);
+  socket.once('connect', () => {
+    const headers = [
     'GET /api/room HTTP/1.1',
     `Host: ${url.host}`,
     'Connection: Upgrade',
     'Upgrade: websocket',
-    'Origin: https://untrusted.example',
     'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
     'Sec-WebSocket-Version: 13',
+    ...(origin === undefined ? [] : [`Origin: ${origin}`]),
     '',
-    '',
-  ].join('\r\n')));
+    ''];
+    socket.write(headers.join('\r\n'));
+  });
   socket.on('data', chunk => {
     data += chunk.toString('utf8');
     if (data.includes('\r\n\r\n')) {
@@ -43,6 +46,13 @@ const response = await new Promise((resolve, reject) => {
   });
   socket.once('error', error => { clearTimeout(timer); reject(error); });
 });
-assert.match(response, /^HTTP\/1\.1 403/);
+}
 
-console.log(JSON.stringify({ assets: 'ok', health: 'ok', unknown_api: '404', non_websocket: '426', cross_origin_websocket: '403' }));
+const sameOriginResponse = await websocketResponse(base);
+assert.match(sameOriginResponse, /^HTTP\/1\.1 101/);
+const crossOriginResponse = await websocketResponse('https://untrusted.example');
+assert.match(crossOriginResponse, /^HTTP\/1\.1 403/);
+const missingOriginResponse = await websocketResponse(undefined);
+assert.match(missingOriginResponse, /^HTTP\/1\.1 403/);
+
+console.log(JSON.stringify({ assets: 'ok', health: 'ok', unknown_api: '404', non_websocket: '426', same_origin_websocket: '101', cross_origin_websocket: '403', missing_origin_websocket: '403' }));

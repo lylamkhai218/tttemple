@@ -715,3 +715,15 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 
 - Nguồn/bằng chứng: thử mở `http://127.0.0.1:5178/` trên Thorium sau khi Vite báo ready; browser hiển thị `ERR_CONNECTION_TIMED_OUT` cho localhost.
 - Kết quả: process Worker/Vite chạy được trong sandbox nhưng browser desktop không truy cập được loopback đó. Không thấy giao diện; không coi recovery UI đã được xác minh. Cập nhật `specs/tasks-and-gates.md`, `specs/p2-auth-assessment.md` và `HANDOFF.md` để ghi đúng giới hạn.
+
+## 27/11/2026 - P4 chặn WebSocket thiếu Origin; chưa phát hành
+
+- CTO/security agent chỉ ra online Worker chấp nhận WebSocket không có `Origin`. Tách luật thành `isAllowedRoomOrigin()` và hiện từ chối request thiếu Origin hoặc Origin không trùng chính xác `request.url` origin trước khi truy cập Durable Object.
+- Nguồn/bằng chứng: `poc/multiplayer/origin-rules.mjs`, `online-worker.mjs`, `check-online-local.mjs`, `tests/origin-rules.test.js`; `pnpm test` đạt 127/127; `pnpm build` đạt 35 module nhưng còn cảnh báo `three-vendor` 502,73 kB; Wrangler local smoke same-origin 101, cross-origin 403, missing-Origin 403; deploy dry-run online 13,76 KiB và alias 0,22 KiB đều đạt.
+- CTO/security follow-up xác nhận luật chặn đúng, nhưng còn ẩn danh, không có hạn chế client trực tiếp giả Origin, thiếu chống chiếm chỗ và kiểm duyệt chat; không thay đổi NO-GO cho phát hành. Đây là đánh giá của agent AI, không phải ký duyệt của CTO là người thật.
+- Cổng triển khai không đạt: account Cloudflare hiện kết nối không liệt kê Worker scripts, Wrangler credential local hết hạn/không xác thực được, workflow sẵn có nhắm Worker preview khác; chưa xác minh cấu hình/migration Durable Object trên Worker production. Không deploy hoặc push. Bản public vẫn là phiên bản cũ; P1/P2/P4/P8 và nghiệm thu đa thiết bị còn mở.
+
+## 27/11/2026 - release review xác nhận NO-GO
+
+- Release-gate agent review riêng sau khi có bằng chứng smoke/dry-run và xác nhận không đổi quyết định: chưa thể chứng minh namespace đích bằng account hiện tại; workflow không deploy multiplayer; cần credential đúng, kiểm tra version/DO migration và rollback trước khi phát hành, rồi smoke trực tiếp trên public Worker.
+- Nguồn/bằng chứng: báo cáo follow-up của release-gate agent ngày 27/11/2026; account/script inventory và workflow được kiểm tra read-only. Đây là review AI, không phải phê duyệt của người vận hành Cloudflare.

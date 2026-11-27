@@ -16,6 +16,12 @@ Trạng thái được kiểm chứng tại thời điểm viết, không phải
 | P9 — UAT | Chuẩn bị, chưa mở | Đã có ma trận ca và hướng dẫn chạy, thu bằng chứng. Chỉ mời người dùng sau khi giải quyết các cổng kỹ thuật, danh sách và cách cấp tài khoản được duyệt. Chưa thử hoặc nghiệm thu người dùng. |
 | P10 — vận hành | Chưa bắt đầu | Dashboard, owner và runbook được xác nhận. |
 
+## Cập nhật cổng phát hành 27/11/2026
+
+- Sửa P4 online Worker để `/api/room` từ chối WebSocket thiếu `Origin` hoặc có `Origin` khác chính xác `request.url` origin; request bị chặn trước khi lấy Durable Object. Thêm test luật origin và mở rộng smoke tích hợp: same-origin handshake 101, cross-origin 403, missing-Origin 403.
+- Bằng chứng local: `pnpm test` đạt 127/127; `pnpm build` đạt 35 module, còn cảnh báo `three-vendor` 502,73 kB; `node poc/multiplayer/check-online-local.mjs` đạt assets/health 200, unknown API 404, non-WebSocket 426, same-origin 101 và hai trường hợp Origin 403. Wrangler dry-run cấu hình online (13,76 KiB) và alias (0,22 KiB) đều đạt.
+- Đây không phải deploy hoặc nghiệm thu Cloudflare. Các reviewer AI độc lập trước đó đều kết luận NO-GO; account Cloudflare hiện chọn trả danh sách Worker rỗng, Wrangler credential hết hạn/không xác thực được, và workflow hiện có nhắm `tttemple-vite-test`, không phải Worker multiplayer. Chưa xác minh trạng thái/migration Durable Object từ Worker production hiện tại. Giữ P4/P8 và các phase còn lại mở; không push hoặc deploy nhầm môi trường.
+
 ## Cập nhật P6 27/11/2026
 
 - `prefers-reduced-motion: reduce` bỏ cập nhật chuyển động mây, cá, tre, nước, lá và khói; pulse nghi lễ được đặt lại trạng thái tĩnh. Khi đổi cài đặt trong phiên, pulse đang chạy được dừng. Không tạo hiệu ứng khói mới ở chế độ giảm chuyển động.

@@ -1,4 +1,5 @@
 import { GameRoom } from './game-room.mjs';
+import { isAllowedRoomOrigin } from './origin-rules.mjs';
 
 const ROOM_NAME = 'tttemple-public-world-v1';
 
@@ -20,7 +21,7 @@ export default {
       if (request.method !== 'GET') return new Response(null, { status: 405, headers: { allow: 'GET', 'cache-control': 'no-store' } });
       if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket required', { status: 426 });
       const origin = request.headers.get('Origin');
-      if (origin && origin !== url.origin) return jsonResponse(403, { error: 'origin_not_allowed' });
+      if (!isAllowedRoomOrigin(origin, url.origin)) return jsonResponse(403, { error: 'origin_not_allowed' });
       const room = env.ROOM.get(env.ROOM.idFromName(ROOM_NAME));
       return room.fetch(request);
     }
