@@ -78,6 +78,30 @@ test('transactional storage preserves synthetic auth state across handler recrea
   assert.equal(await state.issueSession(), null);
 });
 
+test('legacy single-passkey state migrates to the credential collection on its next write', async () => {
+  const storage = createPersistentStorageFixture();
+  await storage.put('synthetic-auth-state-v1', {
+    version: 1,
+    challenges: [],
+    enrollmentInvite: null,
+    credential: { id: 'AQID', publicKey: new Uint8Array([1, 2]), counter: 3, transports: ['internal'] },
+    userId: new Uint8Array([9, 8, 7]),
+    activeSession: null,
+    locked: false,
+    authWindowStartedAt: 0,
+    authFailures: 0,
+  });
+  let state = createPocState({ storage });
+  assert.deepEqual((await state.getCredentials()).map(({ id }) => id), ['AQID']);
+  assert.equal(await state.updateCredentialCounter('AQID', 3, 4), true);
+
+  state = createPocState({ storage });
+  const migrated = await storage.get('synthetic-auth-state-v2');
+  assert.equal(migrated.version, 2);
+  assert.equal(migrated.credentials[0].counter, 4);
+  assert.deepEqual(await storage.get('synthetic-auth-state-v1'), undefined);
+});
+
 test('concurrent challenge consumption succeeds once and session replacement is singular', async () => {
   const storage = createPersistentStorageFixture();
   const state = createPocState({ storage });

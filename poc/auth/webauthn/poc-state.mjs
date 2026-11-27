@@ -4,7 +4,8 @@ const SESSION_TTL_MS = 15 * 60 * 1000;
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_FAILURE_LIMIT = 5;
 const MAX_CHALLENGES = 40;
-const STATE_KEY = 'synthetic-auth-state-v1';
+const STATE_KEY = 'synthetic-auth-state-v2';
+const LEGACY_STATE_KEY = 'synthetic-auth-state-v1';
 const encoder = new TextEncoder();
 
 function copy(value) {
@@ -39,16 +40,28 @@ function createMemoryStorage() {
 
 function emptyState() {
   return {
-    version: 1,
+    version: 2,
     challenges: [],
     enrollmentInvite: null,
-    credential: null,
+    credentials: [],
     userId: null,
     activeSession: null,
     locked: false,
     authWindowStartedAt: 0,
     authFailures: 0,
   };
+}
+
+function normalizeState(state) {
+  if (!state) return emptyState();
+  if (state.version === 1) {
+    const { credential, ...rest } = state;
+    return { ...rest, version: 2, credentials: credential ? [credential] : [] };
+  }
+  if (state.version !== 2 || !Array.isArray(state.credentials)) {
+    throw new Error('Unsupported synthetic auth state version');
+  }
+  return state;
 }
 
 function toBase64Url(bytes) {
@@ -74,30 +87,33 @@ async function digestToken(cryptoApi, token) {
 export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date.now(), storage = createMemoryStorage() } = {}) {
   async function read() {
     const state = await storage.get(STATE_KEY);
-    if (!state) return emptyState();
-    if (state.version !== 1) throw new Error('Unsupported synthetic auth state version');
-    return state;
+    if (state) return normalizeState(state);
+    return normalizeState(await storage.get(LEGACY_STATE_KEY));
   }
 
   function update(mutator) {
     return storage.transaction(async (transaction) => {
       const stored = await transaction.get(STATE_KEY);
-      const state = stored ?? emptyState();
-      if (state.version !== 1) throw new Error('Unsupported synthetic auth state version');
+      const legacy = stored ? null : await transaction.get(LEGACY_STATE_KEY);
+      const state = normalizeState(stored ?? legacy);
       const result = mutator(state);
       await transaction.put(STATE_KEY, state);
+      if (legacy) await transaction.delete(LEGACY_STATE_KEY);
       return copy(result);
     });
   }
 
   return {
-    async createEnrollmentInvite() {
+    async createEnrollmentInvite({ allowExistingCredentials = false } = {}) {
+      if (typeof allowExistingCredentials !== 'boolean') {
+        throw new TypeError('Invalid synthetic enrollment invitation policy');
+      }
       const token = toBase64Url(cryptoApi.getRandomValues(new Uint8Array(32)));
       const tokenHash = await digestToken(cryptoApi, token);
       const expiresAt = now() + ENROLLMENT_INVITE_TTL_MS;
       const created = await update((state) => {
-        if (state.locked || state.credential) return false;
-        state.enrollmentInvite = { tokenHash, expiresAt };
+        if (state.locked || (state.credentials.length > 0 && !allowExistingCredentials)) return false;
+        state.enrollmentInvite = { tokenHash, expiresAt, allowExistingCredentials };
         return true;
       });
       return created ? { token, expiresAt } : null;
@@ -107,7 +123,8 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
       const tokenHash = await digestToken(cryptoApi, token);
       const state = await read();
       const invite = state.enrollmentInvite;
-      return Boolean(!state.locked && !state.credential && invite
+      return Boolean(!state.locked && invite
+        && (state.credentials.length === 0 || invite.allowExistingCredentials === true)
         && invite.expiresAt > now() && equalBytes(invite.tokenHash, tokenHash));
     },
     async acceptEnrollmentInvite(token, credential) {
@@ -115,9 +132,12 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
       const tokenHash = await digestToken(cryptoApi, token);
       return update((state) => {
         const invite = state.enrollmentInvite;
-        if (state.locked || state.credential || !invite || invite.expiresAt <= now()
+        if (state.locked || !invite || invite.expiresAt <= now()
+          || (state.credentials.length > 0 && invite.allowExistingCredentials !== true)
+          || !credential || typeof credential.id !== 'string'
+          || state.credentials.some((item) => item.id === credential.id)
           || !equalBytes(invite.tokenHash, tokenHash)) return false;
-        state.credential = copy(credential);
+        state.credentials.push(copy(credential));
         state.enrollmentInvite = null;
         return true;
       });
@@ -146,21 +166,29 @@ export function createPocState({ cryptoApi = globalThis.crypto, now = () => Date
         return record.expiresAt > currentTime ? record : null;
       });
     },
-    async hasCredential() { return Boolean((await read()).credential); },
-    async getCredential() { return copy((await read()).credential); },
+    async hasCredential() { return (await read()).credentials.length > 0; },
+    async getCredentials() { return copy((await read()).credentials); },
+    async getCredential(credentialId) {
+      const credentials = (await read()).credentials;
+      return copy(credentialId === undefined
+        ? credentials[0] ?? null
+        : credentials.find((credential) => credential.id === credentialId) ?? null);
+    },
     async setCredential(value, { onlyIfAbsent = false, onlyIfUnlocked = false } = {}) {
       return update((state) => {
         if (onlyIfUnlocked && state.locked) return false;
-        if (onlyIfAbsent && state.credential) return false;
-        state.credential = copy(value);
+        if (onlyIfAbsent && state.credentials.length > 0) return false;
+        if (!value || typeof value.id !== 'string' || state.credentials.some((item) => item.id === value.id)) return false;
+        state.credentials.push(copy(value));
         return true;
       });
     },
     async updateCredentialCounter(credentialId, expectedCounter, nextCounter) {
       return update((state) => {
-        const credential = state.credential;
-        if (!credential || credential.id !== credentialId || credential.counter !== expectedCounter) return false;
-        state.credential = { ...credential, counter: nextCounter };
+        const index = state.credentials.findIndex((credential) => credential.id === credentialId);
+        const credential = state.credentials[index];
+        if (!credential || credential.counter !== expectedCounter) return false;
+        state.credentials[index] = { ...credential, counter: nextCounter };
         return true;
       });
     },

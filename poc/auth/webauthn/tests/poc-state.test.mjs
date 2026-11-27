@@ -53,6 +53,33 @@ test('passkey enrollment invitations are random, expire, and can be consumed onl
   assert.equal(await expiredState.acceptEnrollmentInvite(expiredInvite.token, credential), false);
 });
 
+test('a synthetic account can add distinct passkeys only with an explicitly reusable enrollment invite', async () => {
+  const state = createPocState();
+  const first = { id: 'AQID', publicKey: new Uint8Array([1, 2]), counter: 0, transports: ['internal'] };
+  const second = { id: 'BAUG', publicKey: new Uint8Array([3, 4]), counter: 7, transports: ['usb'] };
+  const firstInvite = await state.createEnrollmentInvite();
+  assert.equal(await state.acceptEnrollmentInvite(firstInvite.token, first), true);
+  assert.equal(await state.createEnrollmentInvite(), null);
+
+  const backupInvite = await state.createEnrollmentInvite({ allowExistingCredentials: true });
+  assert.ok(backupInvite);
+  assert.equal(await state.validateEnrollmentInvite(backupInvite.token), true);
+  assert.equal(await state.acceptEnrollmentInvite(backupInvite.token, first), false);
+  assert.equal(await state.validateEnrollmentInvite(backupInvite.token), true);
+  assert.equal(await state.acceptEnrollmentInvite(backupInvite.token, second), true);
+  assert.deepEqual((await state.getCredentials()).map(({ id }) => id), ['AQID', 'BAUG']);
+
+  assert.equal(await state.updateCredentialCounter('BAUG', 7, 8), true);
+  assert.deepEqual((await state.getCredentials()).map(({ id, counter }) => [id, counter]), [
+    ['AQID', 0],
+    ['BAUG', 8],
+  ]);
+  await assert.rejects(
+    state.createEnrollmentInvite({ allowExistingCredentials: 'true' }),
+    TypeError,
+  );
+});
+
 test('five failed authentications are limited and locking revokes the session', async () => {
   const state = createPocState();
   const token = await state.issueSession();
@@ -105,6 +132,37 @@ test('Worker endpoints bind ceremonies to the local origin and consume invalid c
 
   const login = await worker(post('/api/webauthn/authenticate/options', {}));
   assert.equal(login.status, 409);
+});
+
+test('Worker offers all registered passkeys and rejects an unknown credential ID', async () => {
+  const state = createPocState();
+  assert.equal(await state.setCredential({ id: 'AQID', publicKey: new Uint8Array([1]), counter: 0, transports: ['internal'] }), true);
+  assert.equal(await state.setCredential({ id: 'BAUG', publicKey: new Uint8Array([2]), counter: 4, transports: ['usb'] }), true);
+  const invite = await state.createEnrollmentInvite({ allowExistingCredentials: true });
+  const worker = createWebAuthnHandler(state);
+  const origin = 'http://localhost:5178';
+  const post = (path, body) => new Request(`http://worker.local${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify(body),
+  });
+
+  const registration = await worker(post('/api/webauthn/register/options', { enrollmentToken: invite.token }));
+  assert.equal(registration.status, 200);
+  const registrationOptions = await registration.json();
+  assert.deepEqual(registrationOptions.options.excludeCredentials.map(({ id }) => id), ['AQID', 'BAUG']);
+
+  const authentication = await worker(post('/api/webauthn/authenticate/options', {}));
+  assert.equal(authentication.status, 200);
+  const authenticationOptions = await authentication.json();
+  assert.deepEqual(authenticationOptions.options.allowCredentials.map(({ id }) => id), ['AQID', 'BAUG']);
+
+  const unknown = await worker(post('/api/webauthn/authenticate/verify', {
+    challenge: authenticationOptions.challenge,
+    response: { id: 'unknown', rawId: 'unknown' },
+  }));
+  assert.equal(unknown.status, 401);
+  assert.deepEqual(await unknown.json(), { ok: false, error: 'authentication_rejected' });
 });
 
 test('synthetic passkey signature accepts only the original challenge and signature', async () => {

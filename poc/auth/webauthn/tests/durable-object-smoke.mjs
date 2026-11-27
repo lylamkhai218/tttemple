@@ -169,6 +169,31 @@ try {
   await waitForWorker(worker);
   assert.equal((await smoke('/__smoke/credential/check-synthetic-persistence')).persisted, true);
 
+  const backupInvite = await smoke('/__smoke/enrollment/issue-backup');
+  const backupOptionsResponse = await post('/api/webauthn/register/options', {
+    enrollmentToken: backupInvite.enrollmentToken,
+  });
+  assert.equal(backupOptionsResponse.status, 200);
+  const backupOptions = await backupOptionsResponse.json();
+  assert.deepEqual(backupOptions.options.excludeCredentials.map(({ id }) => id), ['synthetic-smoke-credential']);
+  assert.equal((await smoke('/__smoke/enrollment/accept-synthetic-backup-credential', {
+    enrollmentToken: backupInvite.enrollmentToken,
+  })).accepted, true);
+
+  const authenticationOptionsResponse = await post('/api/webauthn/authenticate/options', {});
+  assert.equal(authenticationOptionsResponse.status, 200);
+  const authenticationOptions = await authenticationOptionsResponse.json();
+  assert.deepEqual(authenticationOptions.options.allowCredentials.map(({ id }) => id), [
+    'synthetic-smoke-credential',
+    'synthetic-backup-smoke-credential',
+  ]);
+
+  await stopWorker(worker);
+  worker = startWorker();
+  await waitForWorker(worker);
+  assert.equal((await smoke('/__smoke/credential/check-synthetic-persistence', { backup: true })).persisted, true);
+  assert.equal((await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json())).credentialCount, 2);
+
   const firstSession = await smoke('/__smoke/session/issue');
   const secondSession = await smoke('/__smoke/session/issue');
   assert.equal((await smoke('/__smoke/session/validate', { token: firstSession.token })).valid, false);
@@ -192,7 +217,7 @@ try {
   await waitForWorker(worker);
   const lockedState = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
   assert.equal(lockedState.locked, true);
-  console.log('Durable Object local smoke passed: challenge replay rejected, a synthetic credential persisted after restart, one session persisted and was revoked, and lock persisted after restart.');
+  console.log('Durable Object local smoke passed: challenge replay rejected, two synthetic passkeys persisted after restart and were offered for registration/login, one session persisted and was revoked, and lock persisted after restart.');
 } finally {
   await stopWorker(worker);
   await removePersistentState();

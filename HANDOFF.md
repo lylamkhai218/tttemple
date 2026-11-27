@@ -104,3 +104,10 @@ Các con số và giai đoạn nghiệm thu phải gắn với bằng chứng th
 - Thêm listener `webglcontextlost` / `webglcontextrestored`: khi mất context, game dừng render và xóa phím di chuyển; khi browser phục hồi context, vòng render chạy lại. Hành vi phục hồi của GPU thật chưa được kích hoạt trong test.
 - Bốn unit test mới đạt; full `pnpm test` đạt 122/122; `pnpm build` đạt 35 module. Chunk `three-vendor` còn 502,73 kB và cảnh báo trên 500 kB vẫn còn.
 - Browser in-app thử vào `http://127.0.0.1:5173/` nhưng timeout do môi trường browser không truy cập được localhost. Chưa xác minh giao diện sau thay đổi, FPS, thiết bị thật hoặc context loss thực. Không deploy; P6 vẫn mở.
+
+## Cập nhật bàn giao P2 ngày 27/11/2026 - thêm passkey dự phòng trong POC
+
+- POC state hỗ trợ nhiều credential cho tài khoản giả; state version 1 được migrate sang version 2 khi ghi, giữ credential cũ. Mỗi passkey có counter riêng.
+- Invitation thêm thiết bị được phát hành riêng và dùng một lần; registration options loại ID đã có, authentication options liệt kê ID server đã lưu và Worker từ chối ID không nhận diện.
+- `npm test --prefix poc/auth/webauthn` đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke xác nhận hai fixture passkey còn sau restart và xuất hiện trong options; build đạt 35 module.
+- Chỉ là fixture tổng hợp local. Khôi phục khi mất tất cả passkey, thiết bị thật/iOS, Cloudflare CPU/quota/review và cổng P2 vẫn còn; không tạo account thật, nối game hoặc deploy.

@@ -48,9 +48,11 @@ async function handleRequest(request, state, config) {
   if (!url.pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
 
   if (request.method === 'GET' && url.pathname === '/api/state') {
+    const credentialCount = (await state.getCredentials()).length;
     return json({
       account: ACCOUNT_ID,
-      enrolled: await state.hasCredential(),
+      enrolled: credentialCount > 0,
+      credentialCount,
       locked: await state.isLocked(),
       sessionValid: await state.validateSession(authToken(request)),
     });
@@ -73,6 +75,7 @@ async function handleRequest(request, state, config) {
     if (!(await state.validateEnrollmentInvite(body.enrollmentToken))) {
       return json({ ok: false, error: 'enrollment_unavailable' }, 403);
     }
+    const credentials = await state.getCredentials();
     const userID = await state.getOrCreateUserId();
     const options = await generateRegistrationOptions({
       rpName: RP_NAME,
@@ -83,6 +86,7 @@ async function handleRequest(request, state, config) {
       timeout: 60_000,
       attestationType: 'none',
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      excludeCredentials: credentials.map(({ id, transports }) => ({ id, transports })),
       supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
     });
     if (!(await state.issueChallenge('registration', options.challenge))) {
@@ -132,11 +136,11 @@ async function handleRequest(request, state, config) {
 
   if (url.pathname === '/api/webauthn/authenticate/options') {
     if (!(await state.canAuthenticate())) return json({ ok: false, error: await state.isLocked() ? 'account_locked' : 'temporarily_limited' }, 429);
-    const credential = await state.getCredential();
-    if (!credential) return json({ ok: false, error: 'credential_not_registered' }, 409);
+    const credentials = await state.getCredentials();
+    if (credentials.length === 0) return json({ ok: false, error: 'credential_not_registered' }, 409);
     const options = await generateAuthenticationOptions({
       rpID: config.rpId,
-      allowCredentials: [{ id: credential.id, transports: credential.transports }],
+      allowCredentials: credentials.map(({ id, transports }) => ({ id, transports })),
       timeout: 60_000,
       userVerification: 'required',
     });
@@ -148,12 +152,17 @@ async function handleRequest(request, state, config) {
 
   if (url.pathname === '/api/webauthn/authenticate/verify') {
     if (!(await state.canAuthenticate())) return json({ ok: false, error: await state.isLocked() ? 'account_locked' : 'temporarily_limited' }, 429);
-    const credential = await state.getCredential();
-    if (!credential) return json({ ok: false, error: 'credential_not_registered' }, 409);
+    const credentials = await state.getCredentials();
+    if (credentials.length === 0) return json({ ok: false, error: 'credential_not_registered' }, 409);
     if (!(await state.beginAuthenticationAttempt())) return json({ ok: false, error: await state.isLocked() ? 'account_locked' : 'temporarily_limited' }, 429);
     if (typeof body.challenge !== 'string' || !(await state.consumeChallenge('authentication', body.challenge))) {
       return json({ ok: false, error: 'authentication_rejected' }, 401);
     }
+    const credentialId = typeof body.response?.id === 'string'
+      ? body.response.id
+      : typeof body.response?.rawId === 'string' ? body.response.rawId : '';
+    const credential = credentials.find((item) => item.id === credentialId);
+    if (!credential) return json({ ok: false, error: 'authentication_rejected' }, 401);
     try {
       const verification = await verifyAuthenticationResponse({
         response: body.response,

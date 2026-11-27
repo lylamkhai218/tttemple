@@ -136,3 +136,10 @@ Trạng thái được kiểm chứng tại thời điểm viết, không phải
 - `src/renderer-lifecycle.js` xử lý `webglcontextlost` và `webglcontextrestored`. Khi mất context, game gọi `preventDefault()` để browser có thể phục hồi, dừng vòng render và xóa thao tác di chuyển; khi context được khôi phục, vòng render tiếp tục.
 - Bốn unit test với canvas giả đạt; full `pnpm test` đạt 122/122. `pnpm build` đạt 35 module; `three-vendor` 502,73 kB nên cảnh báo chunk lớn hơn 500 kB vẫn còn.
 - Đã thử browser in-app tới localhost nhưng nhận `ERR_CONNECTION_TIMED_OUT`; không có kiểm tra hình ảnh/gameplay sau thay đổi. Chưa kích hoạt context loss thật, đo FPS/Lighthouse hoặc thử điện thoại. P6 vẫn mở; không deploy.
+
+## Cập nhật P2 ngày 27/11/2026 - nhiều passkey trong POC
+
+- State version 2 lưu danh sách credential; đọc state version 1 và migrate credential cũ khi ghi. Counter được đối chiếu/cập nhật theo đúng credential ID.
+- Invitation thứ hai chỉ có trong đường admin giả local, là token một lần; Worker loại các credential đã có khỏi options đăng ký, đưa mọi credential đã lưu vào options đăng nhập, và từ chối ID không thuộc tài khoản.
+- Test WebAuthn đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke xác nhận hai fixture tổng hợp qua restart; build đạt 35 module. Còn cảnh báo bundle `three-vendor` 502,73 kB.
+- Đây là chuẩn bị POC về thiết bị dự phòng, không phải khôi phục khi mất tất cả passkey. P2 còn chờ policy recovery, authenticator thật/iOS, phép đo CPU/quota trên Cloudflare có telemetry và review bảo mật. Không tạo tài khoản thật hoặc deploy.

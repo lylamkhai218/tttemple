@@ -26,7 +26,7 @@ async function api(path, { method = 'GET', body } = {}) {
 async function refreshState() {
   try {
     const data = await api('/api/state');
-    accountState.textContent = `Tài khoản: ${data.account}; passkey: ${data.enrolled ? 'đã đăng ký' : 'chưa đăng ký'}; khóa: ${data.locked ? 'đã khóa' : 'chưa khóa'}; phiên trong tab: ${data.sessionValid ? 'hợp lệ' : 'không hợp lệ'}.`;
+    accountState.textContent = `Tài khoản: ${data.account}; passkey: ${data.credentialCount} thiết bị; khóa: ${data.locked ? 'đã khóa' : 'chưa khóa'}; phiên trong tab: ${data.sessionValid ? 'hợp lệ' : 'không hợp lệ'}.`;
   } catch {
     accountState.textContent = 'Chưa kết nối Worker cục bộ.';
   }
@@ -40,12 +40,14 @@ if (!browserSupportsWebAuthn()) {
 
 issueInviteButton.addEventListener('click', async () => {
   try {
-    const result = await api('/__smoke/enrollment/issue', {
+    const account = await api('/api/state');
+    const endpoint = account.enrolled ? '/__smoke/enrollment/issue-backup' : '/__smoke/enrollment/issue';
+    const result = await api(endpoint, {
       method: 'POST',
       body: { adminCode: adminCode.value },
     });
     enrollmentToken.value = result.enrollmentToken;
-    show('Mã đăng ký tổng hợp chỉ dùng một lần, hết hạn sau 24 giờ.');
+    show('Mã passkey tổng hợp chỉ dùng một lần, hết hạn sau 24 giờ. Có thể dùng mã mới để đăng ký thêm thiết bị.');
   } catch (error) {
     enrollmentToken.value = '';
     show(`Không phát hành được mã đăng ký: ${error.message}`);
@@ -80,7 +82,7 @@ registerButton.addEventListener('click', async () => {
     });
     state.registration = null;
     enrollmentToken.value = '';
-    show('Passkey tổng hợp đã đăng ký.');
+    show('Passkey tổng hợp đã đăng ký trên thiết bị này.');
   } catch (error) {
     state.registration = null;
     show(`Đăng ký bị từ chối hoặc đã hủy: ${error.message}`);

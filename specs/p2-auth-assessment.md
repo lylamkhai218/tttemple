@@ -54,6 +54,14 @@ Cloudflare Access/IdP là hướng thay thế tốt nếu người dùng có ema
 
 Hướng dẫn chạy lại authenticator ảo trong Edge và cổng HTTPS hostname cho iPhone nằm ở `poc/auth/README.md` và `specs/p2-webauthn-device-test.md`.
 
+## Cập nhật P2 ngày 27/11/2026 - nhiều passkey tổng hợp trên một tài khoản
+
+- State chuyển từ một credential sang danh sách credential và nâng version 1 lên version 2 khi ghi lần kế tiếp; credential cũ được giữ lại. Mỗi credential có counter riêng.
+- Một invitation thông thường chỉ dùng cho enrollment đầu tiên. Luồng admin giả local có thể phát hành invitation mới để thêm thiết bị dự phòng; token cũ bị thay thế, token mới chỉ dùng một lần và ID credential trùng bị từ chối. Authentication options chỉ đưa các ID đã lưu vào `allowCredentials`; khi xác minh, Worker chọn credential từ danh sách server theo ID rồi so sánh/cập nhật counter nguyên tử.
+- POC UI hiển thị số passkey; smoke Durable Object local đã lưu hai credential fixture tổng hợp, restart Worker cùng persistence, kiểm tra cả hai còn và thấy cả hai trong options đăng ký/đăng nhập.
+- `npm test --prefix poc/auth/webauthn` đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke đạt; `pnpm build` đạt 35 module, cảnh báo `three-vendor` 502,73 kB vẫn còn. Đây không phải passkey browser được đăng ký thật hoặc Cloudflare remote.
+- P2 vẫn mở: còn quy trình khôi phục khi mất tất cả thiết bị, authenticator thật/iOS, CPU/quota Cloudflare có telemetry và review bảo mật. Không tạo tài khoản thật, nối passkey vào game hoặc deploy.
+
 ## Nguồn kỹ thuật
 
 - [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/)

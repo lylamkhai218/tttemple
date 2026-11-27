@@ -696,3 +696,11 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Bốn unit test với event target giả đạt. Full `pnpm test` đạt 122/122; `pnpm build` đạt 35 module. `three-vendor` vẫn 502,73 kB; build tiếp tục cảnh báo chunk trên 500 kB.
 - Browser in-app không truy cập được Vite localhost (`ERR_CONNECTION_TIMED_OUT`), vì vậy chưa xác nhận giao diện, gameplay, context recovery trong browser thật, FPS, Lighthouse hoặc thiết bị. Không deploy; P6 vẫn mở.
 - Nguồn/bằng chứng: `src/renderer-lifecycle.js`, `src/main.js`, `tests/renderer-lifecycle.test.js`, đầu ra `pnpm test` / `pnpm build` ngày 27/11/2026 và lỗi điều hướng browser in-app.
+
+## 27/11/2026 - P2 hỗ trợ nhiều passkey dự phòng trên tài khoản giả
+
+- State WebAuthn POC chuyển từ một `credential` sang `credentials[]`, với migration từ state key/version 1 sang version 2 khi có mutation; credential hiện hữu được giữ lại và counter được cập nhật theo ID. Việc thêm credential vẫn phải đi qua invitation một lần riêng; khi đã có passkey, chỉ đường admin giả local được phép tạo invitation bổ sung.
+- Worker đưa credential hiện hữu vào `excludeCredentials` khi đăng ký và `allowCredentials` khi đăng nhập. Khi xác minh, ID client chỉ được dùng để chọn credential đã lưu ở server; ID lạ bị từ chối. Dùng smoke Durable Object local kiểm tra hai fixture qua restart và xác nhận cả hai xuất hiện trong options đăng ký/đăng nhập.
+- `npm test --prefix poc/auth/webauthn` đạt 25/25; full `pnpm test` đạt 125/125; Durable Object local smoke đạt; `pnpm build` đạt 35 module. `three-vendor` 502,73 kB vẫn có cảnh báo. Một lượt smoke ban đầu phát hiện test persistence đang yêu cầu hai credential ngay sau lần đăng ký đầu; đã sửa assertion theo trạng thái một rồi hai và chạy lại đạt.
+- Đây chỉ là luồng fixture tổng hợp, không xác minh authenticator thật hoặc khôi phục khi mất mọi thiết bị. P2 vẫn chờ recovery policy, iOS/Windows Hello/khóa vật lý, CPU/quota Cloudflare có telemetry và security review; không tạo account thật hoặc deploy.
+- Nguồn/bằng chứng: `poc/auth/webauthn/poc-state.mjs`, `worker.mjs`, `worker-cloudflare.mjs`, `static/app.js`, tests POC/Durable Object smoke và đầu ra ngày 27/11/2026.
