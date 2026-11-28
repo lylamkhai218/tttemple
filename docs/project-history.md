@@ -795,3 +795,10 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Trong rà soát trước commit, phát hiện file `tests/incense-slots.test.js` được tạo nhưng rỗng; smoke hai-client trước đó vẫn xác nhận slot độc lập qua OnlineRoom nhưng chưa có unit test thuần cho thuật toán chọn slot/tọa độ.
 - Bổ sung ba test cho gán slot chưa dùng, tái sử dụng slot được giải phóng và vị trí 20 slot không trùng nhau bên trong bát hương. Đây là bản đính chính số liệu cho mục sửa P4/P5/P6 ngay phía trên; không sửa nội dung lịch sử cũ.
 - `pnpm test` hiện đạt 153/153. Nguồn: `tests/incense-slots.test.js`, output full suite ngày 28/11/2026.
+
+## 28/11/2026 - P4 deploy bản sửa gameplay
+
+- Commit `3e5b22906b073b9fe286b93a6839165a4821209f` đã qua GitHub Actions run `46100064058`: full test/build, smoke route/origin và hai client OnlineRoom, kiểm tra bundle WebAuthn và persistence smoke đều đạt. GitHub cảnh báo action dựa Node.js 20 bị ép dùng Node.js 24; workflow vẫn success.
+- Wrangler CLI xác nhận account `khaill22t89@gmail.com`, đúng account trên dashboard chủ sản phẩm. Deploy bằng Wrangler 4.164.0 với `--strict --keep-vars` vào Worker `tttemple-multiplayer-online`, không đổi namespace/migration Durable Object. Version `84a9e48b-0d88-4684-ac8c-8f3f487f80f5` nhận 100% traffic.
+- Kiểm tra public chỉ đọc: `/` trả 200 tham chiếu `assets/index-CiIyAwvh.js`, asset trả 200, `/api/health` trả 200, GET thường tới `/api/room` trả 426. Không gửi profile/chat/nghi lễ vào phòng production.
+- Browser gameplay/audio sau deploy, hai thiết bị/mạng riêng, tải 20 người và hiệu năng thiết bị chưa được kiểm tra; P4/P6 còn mở.

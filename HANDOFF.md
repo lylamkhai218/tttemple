@@ -10,7 +10,7 @@ Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh;
 - Nhân vật: `thay`/`co` được server kiểm tra, đưa vào snapshot/profile; client đổi màu/khăn/veil của avatar từ xa và roster ghi rõ sư thầy/sư cô. Test kiểm tra kind vẫn phát khi tên gặp rate limit.
 - Chuông: resume AudioContext từ thao tác người dùng và thay tổ hợp tone/echo; test chỉ xác nhận AudioContext resume trong mock, chưa nghe âm thanh thực.
 - Bằng chứng local ngày 28/11: `pnpm test` 153/153; `pnpm build` đạt 44 module; `git diff --check` sạch; Wrangler dry-run đọc 18 asset, bindings `OnlineRoom`/`ASSETS`; route/origin smoke đạt; smoke hai client đạt roster/profile, chat có tên, cửa/snapshot, đi cửa, slot hương riêng và đồng bộ kind.
-- Chưa chạy browser UI sau sửa: browser có sẵn đang thu nhỏ trên trang không liên quan nên không chiếm quyền điều khiển. Chưa có nghiệm thu âm thanh, hai thiết bị/mạng riêng hoặc tải người thật. CI và production deploy đang chờ; không gửi dữ liệu thử tới room production. Build còn cảnh báo chunk `three-vendor` 502,73 kB.
+- Chưa chạy browser UI sau sửa: browser có sẵn đang thu nhỏ trên trang không liên quan nên không chiếm quyền điều khiển. Chưa có nghiệm thu âm thanh, hai thiết bị/mạng riêng hoặc tải người thật. GitHub Actions run `46100064058` đạt; deploy lên đúng account đã xác minh, Worker version `84a9e48b-0d88-4684-ac8c-8f3f487f80f5` nhận 100% traffic. Public `/` và asset `assets/index-CiIyAwvh.js` trả 200, `/api/health` trả 200, GET thường `/api/room` trả 426. Không gửi dữ liệu thử tới room production. Build còn cảnh báo chunk `three-vendor` 502,73 kB.
 
 ## Multiplayer online công khai
 
