@@ -25,7 +25,8 @@ function createRoofSurface() {
   for (const { z, lift } of lengthSections) {
     for (const { x, y } of widthSections) {
       const outerWeight = Math.pow(Math.abs(x) / 8, 1.5);
-      vertices.push(x, y + lift * outerWeight, z);
+      const upturnedTipWeight = Math.max(0, Math.min(1, (Math.abs(x) - 7.2) / 0.8));
+      vertices.push(x, y + lift * outerWeight * upturnedTipWeight, z);
     }
   }
 
@@ -66,7 +67,7 @@ function roofHeightAt(x) {
 export function createTempleRoof() {
   const roof = new THREE.Group();
   // Bring the eaves down to the sanctuary wall tops instead of leaving an exposed gap.
-  roof.position.y = -0.48;
+  roof.position.y = -0.55;
   roof.add(createRoofSurface());
 
   const timber = new THREE.MeshStandardMaterial({ color: '#5d3429', roughness: 0.9 });

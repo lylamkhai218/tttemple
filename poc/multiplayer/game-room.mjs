@@ -5,6 +5,8 @@ import { validateDoorRequest } from './door-rules.mjs';
 import { isRitualKind, validateRitual } from './ritual-rules.mjs';
 import { defaultPlayerName, normalizePlayerName } from './name-rules.mjs';
 import { chooseSpawn } from './spawn-rules.mjs';
+import { chooseIncenseSlot } from './incense-slots.mjs';
+import { DEFAULT_PLAYER_KIND, normalizePlayerKind } from './player-kind.mjs';
 
 const CAPACITY = 20;
 
@@ -13,7 +15,6 @@ export class GameRoom extends DurableObject {
     super(ctx, env);
     this.doorOpen = false;
     this.doorUpdating = false;
-    this.lastRitualAt = 0;
     this.departedSockets = new WeakSet();
     ctx.blockConcurrencyWhile(async () => { this.doorOpen = (await ctx.storage.get('doorOpen')) === true; });
   }
@@ -28,11 +29,13 @@ export class GameRoom extends DurableObject {
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const spawn = chooseSpawn(this.players());
+    const currentPlayers = this.players();
+    const spawn = chooseSpawn(currentPlayers);
+    const incenseSlot = chooseIncenseSlot(currentPlayers);
     this.ctx.acceptWebSocket(server);
     this.recordEvent('world_joined', { occupancy: this.ctx.getWebSockets().filter(ws => ws.readyState === 1).length });
     const id = crypto.randomUUID();
-    const player = { id, name: defaultPlayerName(id), ...spawn, updatedAt: Date.now() };
+    const player = { id, name: defaultPlayerName(id), kind: DEFAULT_PLAYER_KIND, incenseSlot, ...spawn, updatedAt: Date.now() };
     server.serializeAttachment(player);
     server.send(JSON.stringify({ type: 'welcome', id: player.id, self: this.publicPlayer(player), players: this.players(), doorOpen: this.doorOpen }));
     this.broadcast({ type: 'joined', player: this.publicPlayer(player) }, server);
@@ -44,7 +47,16 @@ export class GameRoom extends DurableObject {
       .map(ws => ws.deserializeAttachment()).filter(Boolean).map(player => this.publicPlayer(player));
   }
 
-  publicPlayer(player) { return { id: player.id, name: player.name, x: player.x, z: player.z }; }
+  publicPlayer(player) {
+    return {
+      id: player.id,
+      name: player.name,
+      kind: normalizePlayerKind(player.kind) || DEFAULT_PLAYER_KIND,
+      incenseSlot: Number.isInteger(player.incenseSlot) ? player.incenseSlot : 0,
+      x: player.x,
+      z: player.z,
+    };
+  }
 
   broadcast(message, excluded) {
     const payload = JSON.stringify(message);
@@ -76,13 +88,24 @@ export class GameRoom extends DurableObject {
     const now = Date.now();
     if (data.type === 'profile') {
       const name = normalizePlayerName(data.name);
-      if (!name) { socket.send(JSON.stringify({ type: 'profile_error', reason: 'invalid' })); return; }
-      if (player.lastProfileAt && now - player.lastProfileAt < 1000) {
+      const kind = data.kind === undefined ? normalizePlayerKind(player.kind) || DEFAULT_PLAYER_KIND : normalizePlayerKind(data.kind);
+      if (!name || !kind) { socket.send(JSON.stringify({ type: 'profile_error', reason: 'invalid' })); return; }
+      const nameChanged = name !== player.name;
+      const kindChanged = kind !== player.kind;
+      if (nameChanged && player.lastProfileAt && now - player.lastProfileAt < 1000) {
+        // A throttled name edit must not discard a simultaneous character-kind change.
+        if (kindChanged) {
+          player.kind = kind;
+          socket.serializeAttachment(player);
+          this.broadcast({ type: 'profile', player: this.publicPlayer(player) });
+        }
         socket.send(JSON.stringify({ type: 'profile_error', reason: 'rate_limited' }));
         return;
       }
+      if (!nameChanged && !kindChanged) return;
       player.name = name;
-      player.lastProfileAt = now;
+      player.kind = kind;
+      if (nameChanged) player.lastProfileAt = now;
       socket.serializeAttachment(player);
       this.broadcast({ type: 'profile', player: this.publicPlayer(player) });
       return;
@@ -113,17 +136,18 @@ export class GameRoom extends DurableObject {
       return;
     }
     if (data.type === 'ritual') {
-      const reason = validateRitual(player, data.kind, player.lastRitualAt, this.lastRitualAt, now);
+      const reason = validateRitual(player, data.kind, player.lastRitualAt, now);
       if (reason) {
         if (isRitualKind(data.kind)) this.recordEvent('ritual_result', { ritual: data.kind, reason: reason === 'too_far' ? 'forbidden' : reason });
         socket.send(JSON.stringify({ type: 'ritual_error', reason }));
         return;
       }
       player.lastRitualAt = now;
-      this.lastRitualAt = now;
       socket.serializeAttachment(player);
-      this.recordEvent('ritual_result', { ritual: data.kind, reason: 'unknown' });
-      this.broadcast({ type: 'ritual', kind: data.kind, actor: player.id });
+      this.recordEvent('ritual_result', { ritual: data.kind, reason: 'accepted' });
+      const ritual = { type: 'ritual', kind: data.kind, actor: player.id };
+      if (data.kind === 'incense') ritual.incenseSlot = player.incenseSlot;
+      this.broadcast(ritual);
       return;
     }
     if (data.type !== 'move' || message.length > 256) return;

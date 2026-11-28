@@ -61,17 +61,29 @@ try {
   await a.opened;
   const welcomeA = await a.next(message => message.type === 'welcome', 'first welcome');
   assert.equal(welcomeA.doorOpen, false);
+  assert.equal(welcomeA.self.kind, 'thay');
 
   const b = connect();
   await b.opened;
   const welcomeB = await b.next(message => message.type === 'welcome', 'second welcome');
   assert.notEqual(welcomeA.id, welcomeB.id);
   assert.ok(welcomeB.players.some(player => player.id === welcomeA.id));
+  assert.notEqual(welcomeA.self.incenseSlot, welcomeB.self.incenseSlot);
   await a.next(message => message.type === 'joined' && message.player.id === welcomeB.id, 'joined player');
 
-  b.socket.send(JSON.stringify({ type: 'profile', name: 'Người thử Online' }));
+  b.socket.send(JSON.stringify({ type: 'profile', name: 'Người thử Online', kind: 'co' }));
   const profile = await a.next(message => message.type === 'profile' && message.player.id === welcomeB.id, 'profile broadcast');
   assert.equal(profile.player.name, 'Người thử Online');
+  assert.equal(profile.player.kind, 'co');
+
+  b.socket.send(JSON.stringify({ type: 'profile', name: 'Tên cập nhật quá sớm', kind: 'thay' }));
+  const [kindOnlyUpdate, nameRateLimit] = await Promise.all([
+    a.next(message => message.type === 'profile' && message.player.id === welcomeB.id && message.player.kind === 'thay', 'character-kind update after name rate limit'),
+    b.next(message => message.type === 'profile_error' && message.reason === 'rate_limited', 'throttle rapid display-name update'),
+  ]);
+  assert.equal(kindOnlyUpdate.player.name, 'Người thử Online');
+  assert.equal(kindOnlyUpdate.player.kind, 'thay');
+  assert.equal(nameRateLimit.reason, 'rate_limited');
 
   b.socket.send(JSON.stringify({ type: 'chat', text: 'Smoke online' }));
   const chat = await a.next(message => message.type === 'chat' && message.sender === welcomeB.id, 'chat broadcast');
@@ -95,10 +107,26 @@ try {
   assert.equal(openedA.open, true);
   assert.equal(openedB.open, true);
 
+  let bx = welcomeB.self.x;
+  let bz = welcomeB.self.z;
+  while (bz > -2.6) {
+    bz = Math.max(-2.6, bz - 0.75);
+    await move(b, a, welcomeB.id, bx, bz);
+  }
+  while (bx > -1.5) {
+    bx = Math.max(-1.5, bx - 0.75);
+    await move(b, a, welcomeB.id, bx, bz);
+  }
+  while (bx < -1.5) {
+    bx = Math.min(-1.5, bx + 0.75);
+    await move(b, a, welcomeB.id, bx, bz);
+  }
+
   const c = connect();
   await c.opened;
   const welcomeC = await c.next(message => message.type === 'welcome', 'snapshot welcome');
   assert.equal(welcomeC.doorOpen, true);
+  assert.equal(welcomeC.players.find(player => player.id === welcomeB.id)?.kind, 'thay');
   c.socket.close();
 
   for (const nextZ of [-3.1, -3.4, -3.7, -3.9]) {
@@ -128,6 +156,10 @@ try {
   const ritual = await b.next(message => message.type === 'ritual', 'incense broadcast');
   assert.equal(ritual.kind, 'incense');
   assert.equal(ritual.actor, welcomeA.id);
+  assert.equal(ritual.incenseSlot, welcomeA.self.incenseSlot);
+  b.socket.send(JSON.stringify({ type: 'ritual', kind: 'incense' }));
+  const secondRitual = await a.next(message => message.type === 'ritual' && message.actor === welcomeB.id, 'second incense broadcast');
+  assert.notEqual(secondRitual.incenseSlot, ritual.incenseSlot);
 
   console.log(JSON.stringify({
     online_room: 'ok',
@@ -136,6 +168,8 @@ try {
     door_authority_and_snapshot: 'ok',
     pass_open_door_and_occupied_close: 'ok',
     incense_broadcast: 'ok',
+    per_player_incense_slots: 'ok',
+    character_kind_sync: 'ok',
   }));
 } finally {
   for (const socket of clients) {

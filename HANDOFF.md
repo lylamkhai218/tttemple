@@ -2,6 +2,16 @@
 
 Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh; P1/P2 vẫn là cổng chưa đạt cho tài khoản và sử dụng như sản phẩm nội bộ.
 
+## Cập nhật sửa lỗi multiplayer và hoàn tất cổng local ngày 28/11/2026
+
+- Mái: hạ eave để chồng mép lên đỉnh tường và chỉ áp dụng độ vểnh ở phần đầu đao ngoài cùng; test xác nhận seam không còn khe ở cao độ tường.
+- Chat: thêm số tin chưa đọc trên nút chat; chỉ đếm tin của người khác khi panel đóng, mở panel thì xóa badge.
+- Hương: bỏ cooldown toàn phòng; giữ cooldown từng người và cấp slot bát hương riêng. Smoke OnlineRoom hai client xác nhận slot khác nhau, nghi lễ được broadcast.
+- Nhân vật: `thay`/`co` được server kiểm tra, đưa vào snapshot/profile; client đổi màu/khăn/veil của avatar từ xa và roster ghi rõ sư thầy/sư cô. Test kiểm tra kind vẫn phát khi tên gặp rate limit.
+- Chuông: resume AudioContext từ thao tác người dùng và thay tổ hợp tone/echo; test chỉ xác nhận AudioContext resume trong mock, chưa nghe âm thanh thực.
+- Bằng chứng local ngày 28/11: `pnpm test` 153/153; `pnpm build` đạt 44 module; `git diff --check` sạch; Wrangler dry-run đọc 18 asset, bindings `OnlineRoom`/`ASSETS`; route/origin smoke đạt; smoke hai client đạt roster/profile, chat có tên, cửa/snapshot, đi cửa, slot hương riêng và đồng bộ kind.
+- Chưa chạy browser UI sau sửa: browser có sẵn đang thu nhỏ trên trang không liên quan nên không chiếm quyền điều khiển. Chưa có nghiệm thu âm thanh, hai thiết bị/mạng riêng hoặc tải người thật. CI và production deploy đang chờ; không gửi dữ liệu thử tới room production. Build còn cảnh báo chunk `three-vendor` 502,73 kB.
+
 ## Multiplayer online công khai
 
 - URL: https://tttemple-multiplayer-online.khaill22t89.workers.dev. Worker `tttemple-multiplayer-online` dùng Durable Object `OnlineRoom`, một phòng chung cố định tối đa 20 kết nối. Bản build production tự kết nối; Worker này tách biệt `tttemple-vite-test` và POC local.

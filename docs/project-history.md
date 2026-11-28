@@ -781,3 +781,17 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Deploy production bằng Wrangler 4.164.0 với `--strict --keep-vars` lên đúng Worker. Version mới `a6540465-2f0c-41cc-87c7-05aac9dac0fd` nhận 100% traffic. Public `/` trả 200 và tham chiếu `assets/index-BCkkQYlr.js`; asset trả 200 (9.519 byte), `/api/health` trả 200, request thường tới `/api/room` trả 426.
 - Không chạy smoke có gửi profile/chat/cửa/nghi lễ lên room production vì sẽ tạo sự kiện cho người đang chơi. Chưa xác minh gameplay bằng browser sau deploy, hai thiết bị/mạng riêng, tải 20 người, FPS thiết bị hoặc thực hành an toàn tài khoản; các cổng này vẫn mở. Đây là deploy pilot multiplayer, không đóng P1/P2 hoặc nghiệm thu nội bộ.
 - Nguồn: dashboard do chủ sản phẩm cung cấp, `wrangler whoami`, `wrangler versions view`, `wrangler deployments list`, GitHub Actions run `46094199794`, Wrangler deploy output và HTTP kiểm tra public ngày 28/11/2026.
+
+## 28/11/2026 - P4/P5/P6 sửa roof, chat, hương, loại nhân vật và chuông
+
+- Roof seam hạ/điều chỉnh hình học eave; test mô hình xác nhận mép mái chạm và phủ đỉnh tường. Chat thêm unread badge chỉ cho tin từ người khác khi panel đóng. Nghi lễ hương dùng slot server riêng cho từng kết nối, bỏ giới hạn cooldown toàn phòng nhưng vẫn giữ cooldown từng người. Profile `thay`/`co` được xác thực, snapshot và broadcast; đổi nhân vật vẫn được phát nếu tên bị giới hạn tần suất. AudioContext resume theo thao tác người dùng; tổng hợp âm chuông có nhiều tone và echo.
+- Nguồn: `src/temple-roof.js`, `src/chat-notifications.js`, `src/multiplayer-dev.js`, `src/room-roster.js`, `poc/multiplayer/game-room.mjs`, `poc/multiplayer/incense-slots.mjs`, `poc/multiplayer/player-kind.mjs`, `src/audio-unlock.js`, `src/main.js` và các test tương ứng.
+- Kiểm tra local: `pnpm test` 151/151; `pnpm build` 44 module đạt, Three.js vendor 502,73 kB vẫn cảnh báo; Wrangler online dry-run đóng gói 18 asset và bindings `OnlineRoom`/`ASSETS`; route/origin smoke đạt; smoke hai client qua Wrangler local đạt tên/chat, cửa, nghi lễ nhiều người khác slot và đồng bộ loại nhân vật; `git diff --check` sạch.
+- Lượt smoke hai client đầu tiên dùng kho local đã có cửa mở và assertion ban đầu dừng đúng tại fixture trạng thái đó; chạy lại với kho Durable Object mới xác nhận cửa đóng lúc bắt đầu và toàn bộ smoke đạt. Đây không phải lỗi production.
+- Chưa chạy browser UI sau sửa do phiên Thorium khả dụng đang thu nhỏ trên một trang không liên quan; không điều khiển trang đó. Test audio là mock, chưa nghe âm thật. Chưa có test thiết bị/mạng riêng hoặc tải người thật. Tại thời điểm ghi, CI/deploy và xác nhận public chưa thực hiện; P4/P5/P6 vẫn mở. Nguồn/bằng chứng: output `pnpm test`, Vite build, Wrangler dry-run, route smoke và two-client smoke ngày 28/11/2026.
+
+## 28/11/2026 - P5 bổ sung unit test cho slot hương
+
+- Trong rà soát trước commit, phát hiện file `tests/incense-slots.test.js` được tạo nhưng rỗng; smoke hai-client trước đó vẫn xác nhận slot độc lập qua OnlineRoom nhưng chưa có unit test thuần cho thuật toán chọn slot/tọa độ.
+- Bổ sung ba test cho gán slot chưa dùng, tái sử dụng slot được giải phóng và vị trí 20 slot không trùng nhau bên trong bát hương. Đây là bản đính chính số liệu cho mục sửa P4/P5/P6 ngay phía trên; không sửa nội dung lịch sử cũ.
+- `pnpm test` hiện đạt 153/153. Nguồn: `tests/incense-slots.test.js`, output full suite ngày 28/11/2026.
