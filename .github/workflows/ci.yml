@@ -46,3 +46,5 @@ jobs:
         run: pnpm exec wrangler deploy --dry-run --config poc/auth/webauthn/wrangler.local.jsonc
       - name: Smoke test WebAuthn Durable Object persistence
         run: node poc/auth/webauthn/tests/durable-object-smoke.mjs
+      - name: Smoke test synthetic account catalog persistence
+        run: node poc/accounts/tests/durable-object-smoke.mjs

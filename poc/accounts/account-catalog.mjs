@@ -9,7 +9,7 @@ function requiredText(value) {
   return typeof value === 'string' && value.length > 0 && value.trim() === value;
 }
 
-function canonicalUsername(value) {
+export function canonicalSyntheticUsername(value) {
   if (!requiredText(value)) return null;
   const normalized = value
     .normalize('NFD')
@@ -33,7 +33,7 @@ export function createSyntheticAccountCatalog({
   const usernames = new Set();
 
   for (const account of accounts) {
-    const usernameKey = canonicalUsername(account.username);
+    const usernameKey = canonicalSyntheticUsername(account.username);
     if (
       !requiredText(account.accountId) ||
       !usernameKey ||
@@ -84,7 +84,7 @@ export function createSyntheticAccountCatalog({
   function createPlayer({ actorAccountId, username, companyId = null, correlationId } = {}) {
     const action = 'account_create';
     if (!authorize(actorAccountId)) return reject(action, actorAccountId, null, 'admin_required', correlationId);
-    const usernameKey = canonicalUsername(username);
+    const usernameKey = canonicalSyntheticUsername(username);
     if (!usernameKey) return reject(action, actorAccountId, null, 'invalid_username', correlationId);
     if (usernames.has(usernameKey)) return reject(action, actorAccountId, null, 'username_taken', correlationId);
     if (companyId !== null && !companiesById.has(companyId)) {

@@ -1,0 +1,16 @@
+{
+  // Local-only synthetic P3 catalog. Never deploy this config.
+  "name": "tttemple-account-catalog-poc-local",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-24",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "POC_MODE": "1",
+    "POC_ORIGIN": "http://127.0.0.1:8791"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT_CATALOG", "class_name": "SyntheticAccountCatalog" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SyntheticAccountCatalog"] }]
+}
