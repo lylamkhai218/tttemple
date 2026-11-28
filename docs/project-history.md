@@ -817,3 +817,8 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Smoke cục bộ đạt: hai request đồng thời tạo username canonical tương đương chỉ tạo một account; request thiếu quyền bị ghi audit rejected; tạo account, đổi công ty, khóa và audit còn sau khi restart Wrangler. `pnpm test` đạt 153/153; `pnpm build` đạt 44 module; `git diff --check` sạch. Build tiếp tục cảnh báo chunk `three-vendor` 502,73 kB.
 - Lượt smoke ban đầu dùng compatibility date mới hơn workerd local hỗ trợ; cấu hình được hạ về `2026-11-24`. Lượt đầu trong sandbox không kết nối được loopback; lần chạy được phép trên loopback `127.0.0.1:8791` đạt và dọn state tạm. Đây là bằng chứng local, không phải Cloudflare production.
 - Trạng thái: P3 chưa đạt. Còn P2 passkey trên thiết bị thật, session/admin đáng tin cậy, kênh onboarding/recovery, review bảo mật và tích hợp game/bảng điểm. Nguồn: `poc/accounts/account-catalog-do.mjs`, `poc/accounts/worker.mjs`, `poc/accounts/wrangler.local.jsonc`, `poc/accounts/tests/durable-object-smoke.mjs`, output test/build ngày 28/11/2026.
+
+## 28/11/2026 - P3 CI xác nhận catalog persistence smoke
+
+- Commit `566d0faa8bac3e5c42398f46d6b04e9d36a423e0` được đẩy lên `progress/2026-11-18`. GitHub Actions run [46102828166](https://github.com/lylamkhai218/tttemple/actions/runs/46102828166) hoàn tất success; full `pnpm test`, `pnpm build`, smoke multiplayer online local, WebAuthn bundle/persistence và account-catalog persistence đều đạt.
+- CI cảnh báo ba GitHub Actions đang nhắm Node.js 20 bị ép chạy Node.js 24; warning không làm job thất bại. P3 vẫn là POC local, không deploy hoặc mở provisioning thật. Nguồn: GitHub Actions run 46102828166 ngày 28/11/2026.

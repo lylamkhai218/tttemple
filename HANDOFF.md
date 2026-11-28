@@ -7,6 +7,7 @@ Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh;
 - Thêm `poc/accounts/account-catalog-do.mjs`: catalog fixture tổng hợp trong SQLite-backed Durable Object; hỗ trợ tạo player `pending`, khóa, đổi công ty và audit accepted/rejected/no-change.
 - Worker/config local giới hạn route smoke, Origin `127.0.0.1` chính xác và body 4 KiB. Đây không phải đăng nhập: mã admin là giá trị tĩnh trong mã, actor ID đến từ request. Không deploy hoặc dùng roster, mật khẩu hay dữ liệu nhân sự thật.
 - Bằng chứng: `node poc/accounts/tests/durable-object-smoke.mjs` đạt; concurrent create với username khác hoa/thường/dấu chỉ tạo một account; audit và trạng thái khóa/công ty còn sau restart Wrangler. `pnpm test` 153/153; `pnpm build` đạt 44 module; `git diff --check` sạch. `three-vendor` 502,73 kB vẫn cảnh báo chunk.
+- Commit `566d0faa8bac3e5c42398f46d6b04e9d36a423e0` đã push nhánh `progress/2026-11-18`; GitHub Actions run [46102828166](https://github.com/lylamkhai218/tttemple/actions/runs/46102828166) thành công, gồm pnpm test/build, smoke multiplayer, WebAuthn bundle/persistence và catalog persistence.
 - P3 còn mở, P2 vẫn là cổng: chưa có session admin tin cậy, provisioning/enrollment/recovery thật, nối game hoặc bảng điểm. Runtime Wrangler local hỗ trợ compatibility date tối đa 24/11/2026 nên cấu hình smoke dùng ngày này; không ảnh hưởng Worker production.
 
 ## Cập nhật P2 ngày 28/11/2026 - cô lập nhiều tài khoản trong POC
