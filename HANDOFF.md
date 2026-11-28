@@ -2,6 +2,12 @@
 
 Ngày cập nhật: 28/11/2026. Đã có pilot multiplayer công khai ẩn danh; P1/P2 vẫn là cổng chưa đạt cho tài khoản và sử dụng như sản phẩm nội bộ.
 
+## Cập nhật P2 ngày 28/11/2026 - cô lập nhiều tài khoản trong POC
+
+- Mở rộng Durable Object local smoke để tạo hai account ID tổng hợp, enroll credential ở cả hai, tạo session cho account thứ hai, restart Worker nhiều lần, rồi recovery/lock account thứ nhất.
+- Sau các restart, account thứ hai vẫn giữ credential và session; recovery/lock account thứ nhất không làm đổi trạng thái của account thứ hai. Đây là kiểm tra namespace/storage POC với dữ liệu giả.
+- Kiểm tra: WebAuthn unit 26/26; Durable Object local smoke đạt; `pnpm test` 153/153; build đạt 44 module. `three-vendor` 502,73 kB còn cảnh báo.
+- P2/P3 chưa đạt: chưa tạo tài khoản thật, chưa nối passkey vào game, chưa kiểm tra authenticator/iPhone thật, Cloudflare CPU telemetry hoặc review bảo mật. Không deploy POC auth.
 ## Cập nhật sửa lỗi multiplayer và hoàn tất cổng local ngày 28/11/2026
 
 - Mái: hạ eave để chồng mép lên đỉnh tường và chỉ áp dụng độ vểnh ở phần đầu đao ngoài cùng; test xác nhận seam không còn khe ở cao độ tường.

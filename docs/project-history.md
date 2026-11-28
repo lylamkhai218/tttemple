@@ -802,3 +802,10 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Wrangler CLI xác nhận account `khaill22t89@gmail.com`, đúng account trên dashboard chủ sản phẩm. Deploy bằng Wrangler 4.164.0 với `--strict --keep-vars` vào Worker `tttemple-multiplayer-online`, không đổi namespace/migration Durable Object. Version `84a9e48b-0d88-4684-ac8c-8f3f487f80f5` nhận 100% traffic.
 - Kiểm tra public chỉ đọc: `/` trả 200 tham chiếu `assets/index-CiIyAwvh.js`, asset trả 200, `/api/health` trả 200, GET thường tới `/api/room` trả 426. Không gửi profile/chat/nghi lễ vào phòng production.
 - Browser gameplay/audio sau deploy, hai thiết bị/mạng riêng, tải 20 người và hiệu năng thiết bị chưa được kiểm tra; P4/P6 còn mở.
+
+## 28/11/2026 - P2 smoke cô lập hai tài khoản tổng hợp
+
+- Cập nhật `poc/auth/webauthn/tests/durable-object-smoke.mjs`: hai account ID ngẫu nhiên có Durable Object state riêng. Account thứ hai enroll credential và tạo session; account thứ nhất trải qua recovery, revoke và lock; smoke xác nhận credential/session/lock state của account thứ hai không bị ảnh hưởng sau các lần restart.
+- Một lượt đầu dừng trước khi khởi chạy Worker do smoke script dùng trùng tên biến `secondSession`; đổi thành `secondAccountSession`, chạy lại và smoke đạt.
+- Bằng chứng: WebAuthn unit `npm test --prefix poc/auth/webauthn` 26/26; Durable Object local smoke đạt; `pnpm test` 153/153; `pnpm build` đạt 44 module, vendor chunk 502,73 kB vẫn cảnh báo; `git diff --check` sạch.
+- Chỉ dùng ID/credential giả trên Wrangler local; không có tài khoản thật, không deploy Auth Worker. Chưa xác minh authenticator thật/iOS, admin/auth recovery vận hành, CPU Cloudflare có telemetry, review bảo mật hoặc nối passkey vào game. Nguồn: smoke script, test output và build ngày 28/11/2026.

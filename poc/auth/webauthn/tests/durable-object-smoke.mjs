@@ -14,6 +14,7 @@ const origin = 'http://localhost:5178';
 const port = 8788;
 const baseUrl = `http://127.0.0.1:${port}`;
 const smokeAccountId = `smoke-${randomUUID()}`;
+const secondSmokeAccountId = `smoke-${randomUUID()}`;
 const persistPath = await mkdtemp(join(tmpdir(), 'tttemple-auth-do-smoke-'));
 const wranglerLogPath = join(persistPath, 'wrangler-logs');
 await mkdir(wranglerLogPath, { recursive: true });
@@ -111,8 +112,8 @@ async function waitForWorker(worker) {
   throw new Error(`Wrangler did not become ready: ${lastError}`);
 }
 
-async function post(path, body) {
-  const accountPath = `${path}${path.includes('?') ? '&' : '?'}smoke_account=${encodeURIComponent(smokeAccountId)}`;
+async function post(path, body, accountId = smokeAccountId) {
+  const accountPath = `${path}${path.includes('?') ? '&' : '?'}smoke_account=${encodeURIComponent(accountId)}`;
   return fetch(`${baseUrl}${accountPath}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin },
@@ -120,16 +121,34 @@ async function post(path, body) {
   });
 }
 
-async function smoke(path, body = {}) {
-  const response = await post(path, { adminCode: 'local-demo-only', ...body });
+async function smoke(path, body = {}, accountId = smokeAccountId) {
+  const response = await post(path, { adminCode: 'local-demo-only', ...body }, accountId);
   const result = await response.json();
   assert.equal(response.status, 200, `${path} returned ${response.status}: ${JSON.stringify(result)}`);
   return result;
 }
 
+async function accountState(accountId) {
+  const response = await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(accountId)}`);
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
 let worker = startWorker();
 try {
   await waitForWorker(worker);
+  const secondInvite = await smoke('/__smoke/enrollment/issue', {}, secondSmokeAccountId);
+  const secondOptionsResponse = await post('/api/webauthn/register/options', {
+    enrollmentToken: secondInvite.enrollmentToken,
+  }, secondSmokeAccountId);
+  assert.equal(secondOptionsResponse.status, 200);
+  assert.equal((await smoke('/__smoke/enrollment/accept-synthetic-credential', {
+    enrollmentToken: secondInvite.enrollmentToken,
+  }, secondSmokeAccountId)).accepted, true);
+  const secondAccountSession = await smoke('/__smoke/session/issue', {}, secondSmokeAccountId);
+  assert.equal((await accountState(secondSmokeAccountId)).credentialCount, 1);
+  assert.equal((await accountState(smokeAccountId)).credentialCount, 0);
+
   const invite = await smoke('/__smoke/enrollment/issue');
   assert.match(invite.enrollmentToken, /^[A-Za-z0-9_-]{43}$/u);
   const optionsResponse = await post('/api/webauthn/register/options', { enrollmentToken: invite.enrollmentToken });
@@ -250,7 +269,11 @@ try {
   await waitForWorker(worker);
   const lockedState = await fetch(`${baseUrl}/api/state?smoke_account=${encodeURIComponent(smokeAccountId)}`).then((response) => response.json());
   assert.equal(lockedState.locked, true);
-  console.log('Durable Object local smoke passed: challenge replay rejected; two synthetic passkeys were replaced through recovery; the old session was revoked; the recovery credential persisted after restart and was offered for login; session revoke and lock persisted after restart.');
+  const secondAccountState = await accountState(secondSmokeAccountId);
+  assert.equal(secondAccountState.locked, false);
+  assert.equal(secondAccountState.credentialCount, 1);
+  assert.equal((await smoke('/__smoke/session/validate', { token: secondAccountSession.token }, secondSmokeAccountId)).valid, true);
+  console.log('Durable Object local smoke passed: two synthetic accounts kept credentials, sessions, recovery and lock state isolated across restarts; challenge replay rejected; primary recovery replaced credentials and revoked sessions.');
 } finally {
   await stopWorker(worker);
   await removePersistentState();

@@ -80,3 +80,10 @@ Hướng dẫn chạy lại authenticator ảo trong Edge và cổng HTTPS hostn
 - POC local có nút recovery với xác nhận. Khi admin giả local phát hành invite, state transaction thu hồi toàn bộ credential cũ, session và challenge ngay; người dùng không đăng nhập được trong lúc chưa có credential. Invitation dùng một lần, chỉ lưu hash, hết hạn sau 24 giờ; có thể phát hành lại nếu bị thất lạc.
 - WebAuthn test đạt 26/26, full test 126/126, Durable Object local smoke kiểm tra thu hồi/re-enrollment và persistence qua restart; build đạt. Đã thử recovery UI trên Thorium nhưng không tải được localhost (`ERR_CONNECTION_TIMED_OUT`); chưa có xác minh UI.
 - Đây không phải quy trình vận hành: admin chưa được xác thực/phân quyền, không kiểm tra danh tính người yêu cầu và không có audit trail. P2 vẫn chờ policy/owner review, authenticator thật và iOS, Cloudflare telemetry/CPU, security review và drill quy trình đã duyệt. Không có account thật hay deploy.
+
+## Cập nhật P2 ngày 28/11/2026 - cô lập state nhiều account
+
+- Smoke `poc/auth/webauthn/tests/durable-object-smoke.mjs` tạo hai account ID tổng hợp riêng; account thứ hai enroll credential và tạo session trước khi account thứ nhất đi qua enroll/recovery/lock.
+- Qua nhiều lần restart cùng storage, credential và session thứ hai còn nguyên; account thứ nhất bị recovery thu hồi credential/session và lock, nhưng không đổi credential/session hoặc lock state của account thứ hai.
+- Bằng chứng: `npm test --prefix poc/auth/webauthn` đạt 26/26; Durable Object Wrangler local smoke đạt; `pnpm test` đạt 153/153; `pnpm build` đạt 44 module; còn cảnh báo vendor 502,73 kB.
+- Đây chỉ là kiểm tra cô lập trên Durable Object local với fixture giả và smoke-only admin code. Không chứng minh quản trị an toàn, enrollment thật, xác thực danh tính, Cloudflare CPU/quota, thiết bị thật hoặc production. P2 vẫn chưa đạt.
