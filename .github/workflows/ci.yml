@@ -25,6 +25,23 @@ jobs:
         run: npm ci --prefix poc/auth/webauthn
       - run: pnpm test
       - run: pnpm build
+      - name: Smoke test online multiplayer Worker
+        run: |
+          ./node_modules/.bin/wrangler dev --config poc/multiplayer/wrangler.online.jsonc --local --ip 127.0.0.1 --port 8796 --persist-to .wrangler/test-online-room --show-interactive-dev-session=false > /tmp/tttemple-online-room.log 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8796/api/health > /dev/null; then
+              break
+            fi
+            sleep 0.25
+          done
+          if ! curl --fail --silent http://127.0.0.1:8796/api/health > /dev/null; then
+            cat /tmp/tttemple-online-room.log
+            exit 1
+          fi
+          node poc/multiplayer/check-online-local.mjs
+          node poc/multiplayer/check-online-room-local.mjs
       - name: Validate local WebAuthn Durable Object bundle
         run: pnpm exec wrangler deploy --dry-run --config poc/auth/webauthn/wrangler.local.jsonc
       - name: Smoke test WebAuthn Durable Object persistence

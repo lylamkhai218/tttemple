@@ -766,3 +766,9 @@ Chỉ bổ sung mục mới. Ngày theo múi giờ Việt Nam. Thông tin đã t
 - Điều chỉnh trần khói hương theo profile renderer hiện có: 90 sprite desktop thường, 54 pointer touch, 36 nếu bật tiết kiệm dữ liệu hoặc thiết bị báo tối đa 4 GB RAM. Khi vượt trần mới, client loại sprite cũ nhất trước khi thêm hiệu ứng. Cách này giữ hiệu ứng người chơi mới nhìn thấy trong khi giới hạn chi phí cập nhật/render; đây là heuristic cấu hình, chưa đo FPS hoặc pin trên phần cứng.
 - Test budget từng profile và eviction đạt; full `pnpm test` đạt 140/140, `pnpm build` đạt 39 module, `git diff --check` sạch. `three-vendor` vẫn 502,73 kB (gzip 126,86 kB), nên cảnh báo bundle chưa đóng.
 - Nguồn: `src/incense-effect.js`, `src/main.js`, `tests/incense-effect.test.js`; profile lấy `isCoarsePointer`, `deviceMemoryGb`, `saveData` từ cấu hình renderer đang dùng.
+
+## 28/11/2026 - P4 smoke hai client qua OnlineRoom
+
+- Thêm `poc/multiplayer/check-online-room-local.mjs`, dùng WebSocket client có Origin chính xác để kiểm tra entrypoint online cùng Durable Object thật trong Wrangler local. Hai client xác nhận profile/name và chat có `senderName` server; cửa xa bị từ chối, mở/đóng được broadcast, người mới nhận trạng thái cửa, lối qua cửa mở được đi, và không đóng khi có người chắn; nghi lễ hương tới client thứ hai với actor ID server cấp.
+- Thêm bước CI chạy Wrangler online local sau build, kèm smoke route/origin và OnlineRoom hai client. Smoke local trên state mới đạt; `pnpm test` 140/140, build 39 module và dry-run online đạt trước bước CI. Kết quả CI cho commit mới sẽ do workflow xác nhận.
+- Nguồn: `poc/multiplayer/check-online-room-local.mjs`, `.github/workflows/ci.yml`, `poc/multiplayer/online-worker.mjs`, `poc/multiplayer/game-room.mjs`; smoke Wrangler local ngày 28/11/2026.
